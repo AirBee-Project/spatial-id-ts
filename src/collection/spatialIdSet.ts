@@ -16,9 +16,9 @@ import {
   decodeSingleIds,
   encodeId,
   encodeIntervals,
-  loadWasm,
   RawOwner,
-  RawSet,
+  type RawSet,
+  wasm,
 } from "./raw.js";
 import type { SpatialIdMap, SpatialIdValue } from "./spatialIdMap.js";
 
@@ -32,8 +32,7 @@ export class SpatialIdSet implements Iterable<RangeId>, Disposable {
 
   /** 空の集合を作る。`ids` を渡すと、それらを挿入した集合を作る。 */
   constructor(ids?: Iterable<SpatialId>) {
-    loadWasm();
-    this.owner = new RawOwner(new RawSet());
+    this.owner = new RawOwner(new (wasm().SpatialIdSet)());
     if (ids !== undefined) {
       for (const id of ids) this.insert(id);
     }
@@ -50,7 +49,7 @@ export class SpatialIdSet implements Iterable<RangeId>, Disposable {
   public static from(map: SpatialIdMap<SpatialIdValue>): SpatialIdSet {
     // 公開型に RawMap を出すと、dist にない Wasm の型定義を .d.ts が参照してしまうので、private のまま読む
     // biome-ignore lint/complexity/useLiteralKeys: private は要素アクセスでしか読めない
-    return SpatialIdSet.wrap(RawSet.fromMap(map["owner"].raw));
+    return SpatialIdSet.wrap(wasm().SpatialIdSet.fromMap(map["owner"].raw));
   }
 
   /**

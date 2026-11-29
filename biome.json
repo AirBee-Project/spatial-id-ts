@@ -10,6 +10,7 @@
     "includes": [
       "**",
       "!src/collection/wasm/gen",
+      "!src/collection/wasm/gen-parallel",
       "!wasm/*/target",
       "!playground/sample",
       "!playground/out",

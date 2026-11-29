@@ -1,0 +1,38 @@
+name: Setup Wasm build
+description: Wasm（単一スレッド版・並列版）の生成に必要な Rust 環境を用意する
+
+runs:
+  using: composite
+  steps:
+    # 並列版は build-std を使うので nightly と rust-src が要る。
+    - name: Install Rust toolchains
+      shell: bash
+      run: |
+        rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+        rustup toolchain install nightly --profile minimal --component rust-src --target wasm32-unknown-unknown
+
+    - name: Read wasm-bindgen version from Cargo.lock
+      id: bindgen
+      shell: bash
+      run: |
+        version=$(grep -A1 '^name = "wasm-bindgen"$' wasm/spatial-id/Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+        test -n "$version"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Cache wasm-bindgen-cli
+      id: bindgen-cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cargo/bin/wasm-bindgen
+        key: wasm-bindgen-cli-${{ runner.os }}-${{ steps.bindgen.outputs.version }}
+
+    # CLI は Cargo.lock の wasm-bindgen と同じ版でなければ生成に失敗する。
+    - name: Install wasm-bindgen-cli
+      if: steps.bindgen-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: cargo install wasm-bindgen-cli --version ${{ steps.bindgen.outputs.version }} --locked
+
+    - name: Cache Cargo build
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: wasm/spatial-id

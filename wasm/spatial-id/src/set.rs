@@ -1,6 +1,6 @@
 use crate::codec::{decode, decode_intervals, encode_ids};
 use crate::map::SpatialIdMap;
-use spatial_id::collection::SpatialIdSet as Set;
+use spatial_id::collection::mem::SpatialIdSet as Set;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -34,12 +34,12 @@ impl SpatialIdSet {
 
     #[wasm_bindgen(js_name = getFlexIds)]
     pub fn get_flex_ids(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.get_flex_ids(decode(id)?)))
+        Ok(encode_ids(self.0.get(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(js_name = removeFlexIds)]
     pub fn remove_flex_ids(&mut self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.remove_flex_ids(decode(id)?)))
+        Ok(encode_ids(self.0.remove(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(js_name = getOverlapping)]
@@ -49,7 +49,7 @@ impl SpatialIdSet {
 
     #[wasm_bindgen(js_name = getOverlappingFlexIds)]
     pub fn get_overlapping_flex_ids(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.get_overlapping_flex_ids(decode(id)?)))
+        Ok(encode_ids(self.0.get_overlapping(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(js_name = removeOverlapping)]
@@ -59,7 +59,9 @@ impl SpatialIdSet {
 
     #[wasm_bindgen(js_name = removeOverlappingFlexIds)]
     pub fn remove_overlapping_flex_ids(&mut self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.remove_overlapping_flex_ids(decode(id)?)))
+        Ok(encode_ids(
+            self.0.remove_overlapping(decode(id)?).flex_ids(),
+        ))
     }
 
     #[wasm_bindgen(js_name = spatialFaceNeighbors)]
@@ -70,7 +72,7 @@ impl SpatialIdSet {
     #[wasm_bindgen(js_name = spatialFaceNeighborsFlexIds)]
     pub fn spatial_face_neighbors_flex_ids(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
         Ok(encode_ids(
-            self.0.spatial_face_neighbors_flex_ids(decode(id)?),
+            self.0.spatial_face_neighbors(decode(id)?).flex_ids(),
         ))
     }
 
@@ -127,6 +129,6 @@ impl SpatialIdSet {
 
     #[wasm_bindgen(js_name = flexIds)]
     pub fn flex_ids(&self) -> Vec<f64> {
-        encode_ids(self.0.iter_flex_ids())
+        encode_ids(self.0.iter().flex_ids())
     }
 }

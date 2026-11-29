@@ -17,9 +17,9 @@ import {
   decodeSingleIds,
   encodeId,
   encodeIntervals,
-  loadWasm,
-  RawMap,
+  type RawMap,
   RawOwner,
+  wasm,
 } from "./raw.js";
 
 /**
@@ -44,8 +44,7 @@ export class SpatialIdMap<V extends SpatialIdValue = SpatialIdValue>
    * @throws `TypeError` 値に {@link SpatialIdValue} 以外が含まれるとき
    */
   constructor(entries?: Iterable<readonly [SpatialId, V]>) {
-    loadWasm();
-    this.owner = new RawOwner(new RawMap());
+    this.owner = new RawOwner(new (wasm().SpatialIdMap)());
     if (entries !== undefined) {
       for (const [id, value] of entries) this.insert(id, value);
     }

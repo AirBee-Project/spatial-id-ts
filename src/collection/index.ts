@@ -26,6 +26,7 @@
  * ```
  *
  * 中身は Wasm で持ち、最初にコンストラクターを呼んだときに同期で読み込む。
+ * 処理を始める前に {@link enableParallel} を `await` すると、マルチコア用の Wasm に切り替えられる。
  * Cloudflare Workers では動かない。
  *
  * @disableGroups
@@ -33,8 +34,12 @@
  * @module
  */
 
+// 利用者の lib に esnext.disposable がなくても、d.ts の Disposable と Symbol.dispose を解決できるようにする。
+/// <reference lib="esnext.disposable" preserve="true" />
+
 // biome-ignore assist/source/organizeImports: @sortStrategy documents-first はドキュメント以外を並べ替えないので、docs はこの export の順に並ぶ
 export { SpatialIdSet } from "./spatialIdSet.js";
 export { SpatialIdMap, type SpatialIdValue } from "./spatialIdMap.js";
 export type { SpatialIdJson } from "./json.js";
 export { Query, type MergePolicy, type FalloffPattern } from "./query.js";
+export { enableParallel } from "./raw.js";

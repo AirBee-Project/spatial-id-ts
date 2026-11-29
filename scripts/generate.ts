@@ -1,18 +1,19 @@
-// 依存する Rust crate の main の最新を取り直し、生成コードを作る。
-// - spatial-id: src/collection/wasm/gen
-// 引数で対象を絞れる（例: `bun run generate spatial-id`）。省略するとすべて作る。
-// 必要なもの: cargo（wasm32-unknown-unknown ターゲット）、Cargo.lock と同じ版の wasm-bindgen。
-// wasm-opt があればサイズを縮める。
+// 依存する Rust crate の main の最新を取り直し、Wasm（単一スレッド版・並列版）の生成コードを作る。
+// 引数で対象を絞れる（例: `bun run generate spatial-id`）。
+// `--no-update` で `cargo update` を省略、`--patch <path>` でローカルの `spatial-id-rs` を使う。
 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = "wasm32-unknown-unknown";
 
-function run(cmd: string[]): string {
-  const result = Bun.spawnSync(cmd, { cwd: root, stderr: "inherit" });
+function run(cmd: string[], cwd = root): string {
+  const result = Bun.spawnSync(cmd, {
+    cwd,
+    stderr: "inherit",
+  });
   if (!result.success) {
     throw new Error(`failed: ${cmd.join(" ")}`);
   }
@@ -25,18 +26,12 @@ function has(cmd: string): boolean {
 
 type Package = { name: string; version: string; manifest_path: string };
 
-/** `dependency` を main の最新に更新し、`manifest` が依存する package の一覧を返す。 */
-function update(manifest: string, dependency: string): Package[] {
-  run(["cargo", "update", "--manifest-path", manifest, "-p", dependency]);
+function metadata(crateDir: string, patchConfig: string[]): Package[] {
   const { packages } = JSON.parse(
-    run([
-      "cargo",
-      "metadata",
-      "--format-version",
-      "1",
-      "--manifest-path",
-      manifest,
-    ]),
+    run(
+      ["cargo", "metadata", "--format-version", "1", ...patchConfig],
+      crateDir,
+    ),
   ) as { packages: Package[] };
   return packages;
 }
@@ -47,14 +42,33 @@ function find(packages: Package[], name: string): Package {
   return found;
 }
 
-/** Wasm をビルドして `outDir` に JS のグルーと base64 を書き、最適化した `.wasm` のパスを返す。 */
-function buildWasm(
-  packages: Package[],
-  manifest: string,
-  crate: string,
-  outDir: string,
-  outName: string,
-): string {
+interface BuildOptions {
+  packages: Package[];
+  crateDir: string;
+  crate: string;
+  outDir: string;
+  outName: string;
+  profile: "release" | "parallel";
+  toolchain?: string;
+  extraCargoArgs?: string[];
+  optLevel: "-Oz" | "-O3";
+  parallel?: boolean;
+}
+
+function buildWasm(opts: BuildOptions): void {
+  const {
+    packages,
+    crateDir,
+    crate,
+    outDir,
+    outName,
+    profile,
+    toolchain,
+    extraCargoArgs = [],
+    optLevel,
+    parallel = false,
+  } = opts;
+
   const bindgenVersion = find(packages, "wasm-bindgen").version;
   const cliVersion = has("wasm-bindgen")
     ? run(["wasm-bindgen", "--version"]).trim().split(" ")[1]
@@ -64,71 +78,167 @@ function buildWasm(
       `wasm-bindgen ${bindgenVersion} is required (found ${cliVersion ?? "none"}): cargo install wasm-bindgen-cli --version ${bindgenVersion}`,
     );
   }
-  run([
-    "cargo",
-    "build",
-    "--release",
-    "--target",
-    target,
-    "--manifest-path",
-    manifest,
-  ]);
+
+  const cargoPrefix = toolchain ? ["cargo", `+${toolchain}`] : ["cargo"];
+  run(
+    [
+      ...cargoPrefix,
+      "build",
+      "--profile",
+      profile,
+      "--target",
+      target,
+      ...extraCargoArgs,
+    ],
+    crateDir,
+  );
+
   rmSync(outDir, { recursive: true, force: true });
   // 既定の読み込み先（import.meta.url 基準）を使わないので、CJS に変換しても壊れない。
-  run([
-    "wasm-bindgen",
-    "--target",
-    "web",
-    "--omit-default-module-path",
-    "--out-dir",
-    outDir,
-    "--out-name",
-    outName,
-    join(dirname(manifest), "target", target, "release", `${crate}.wasm`),
-  ]);
+  run(
+    [
+      "wasm-bindgen",
+      "--target",
+      "web",
+      "--omit-default-module-path",
+      "--out-dir",
+      outDir,
+      "--out-name",
+      outName,
+      join(crateDir, "target", target, profile, `${crate}.wasm`),
+    ],
+    crateDir,
+  );
+
   const wasmPath = join(outDir, `${outName}_bg.wasm`);
   if (has("wasm-opt")) {
     // --all-features を付けると、binaryen 133 は Bun（JavaScriptCore）が読めない import の形式で書き出す。
     // 付けなければ、Rust が書いた target_features の範囲で最適化する。
-    run(["wasm-opt", "-Oz", wasmPath, "-o", wasmPath]);
+    run(["wasm-opt", optLevel, wasmPath, "-o", wasmPath]);
   } else {
     console.warn("wasm-opt is not found; skipped size optimization");
   }
+
   rmSync(join(outDir, `${outName}_bg.wasm.d.ts`));
   writeFileSync(
     join(outDir, `${outName}_bg.base64.ts`),
-    `export default "${readFileSync(wasmPath).toString("base64")}";\n`,
+    `const wasmBase64: string = "${readFileSync(wasmPath).toString("base64")}";\nexport default wasmBase64;\n`,
   );
-  return wasmPath;
+  // base64 だけを読み込むので、.wasm は残さない。
+  rmSync(wasmPath);
+
+  if (parallel) rewriteParallelWorker(join(outDir, `${outName}.js`), outDir);
 }
 
-function commitOf(manifest: string, repository: string): string | undefined {
-  return readFileSync(join(dirname(manifest), "Cargo.lock"), "utf8").match(
+/**
+ * `wasm-bindgen-rayon` が出力するスニペットを廃止し、Node / Bun / ブラウザ共通の
+ * `parallelWorker.ts` とインライン用ワーカースクリプトに置き換える。
+ */
+function rewriteParallelWorker(gluePath: string, outDir: string): void {
+  const importPattern = /^import \{ startWorkers \} from ['"].*['"];\r?\n/m;
+  const glue = readFileSync(gluePath, "utf8");
+  if (!importPattern.test(glue)) {
+    throw new Error(`expected startWorkers import in ${gluePath}`);
+  }
+
+  const workerScript = glue
+    .replace(importPattern, "function startWorkers() {}\n")
+    .replace(/^export \{ initSync, __wbg_init as default \};/m, "")
+    .replace(/^export /gm, "");
+  writeFileSync(
+    join(outDir, "worker_script.ts"),
+    `const workerScript: string = ${JSON.stringify(workerScript)};\nexport default workerScript;\n`,
+  );
+
+  writeFileSync(
+    gluePath,
+    glue.replace(
+      importPattern,
+      'import { startWorkers } from "../parallelWorker.js";\n',
+    ),
+  );
+  rmSync(join(outDir, "snippets"), { recursive: true, force: true });
+}
+
+function commitOf(crateDir: string, repository: string): string | undefined {
+  return readFileSync(join(crateDir, "Cargo.lock"), "utf8").match(
     new RegExp(
       `source = "git\\+https://github\\.com/AirBee-Project/${repository}\\.git\\?branch=main#(\\w+)"`,
     ),
   )?.[1];
 }
 
-function generateSpatialId(): void {
-  const manifest = join(root, "wasm", "spatial-id", "Cargo.toml");
-  const wasmDir = join(root, "src", "collection", "wasm", "gen");
-  const packages = update(manifest, "spatial-id");
+function generateSpatialId(noUpdate: boolean, patchConfig: string[]): void {
+  const crateDir = join(root, "wasm", "spatial-id");
+  if (!noUpdate && patchConfig.length === 0) {
+    run(["cargo", "update", "-p", "spatial-id"], crateDir);
+  }
+  const packages = metadata(crateDir, patchConfig);
 
-  // base64 だけを読み込むので、.wasm は残さない。
-  rmSync(
-    buildWasm(packages, manifest, "spatial_id_wasm", wasmDir, "spatial_id"),
-  );
+  buildWasm({
+    packages,
+    crateDir,
+    crate: "spatial_id_wasm",
+    outDir: join(root, "src", "collection", "wasm", "gen"),
+    outName: "spatial_id",
+    profile: "release",
+    extraCargoArgs: patchConfig,
+    optLevel: "-Oz",
+  });
+
+  buildWasm({
+    packages,
+    crateDir,
+    crate: "spatial_id_wasm",
+    outDir: join(root, "src", "collection", "wasm", "gen-parallel"),
+    outName: "spatial_id",
+    profile: "parallel",
+    toolchain: "nightly",
+    extraCargoArgs: [
+      "--features",
+      "parallel",
+      "--config",
+      ".cargo/parallel.toml",
+      ...patchConfig,
+    ],
+    optLevel: "-O3",
+    parallel: true,
+  });
 
   console.log(
-    `generated from spatial-id ${find(packages, "spatial-id").version} (${commitOf(manifest, "spatial-id-rs")})`,
+    `generated from spatial-id ${find(packages, "spatial-id").version} (${commitOf(crateDir, "spatial-id-rs") ?? "local"})`,
   );
 }
 
+const args = process.argv.slice(2);
+let noUpdate = false;
+let patchPath: string | undefined;
+const selected: string[] = [];
+
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i] as string;
+  if (arg === "--no-update") {
+    noUpdate = true;
+  } else if (arg === "--patch") {
+    patchPath = args[++i];
+    if (!patchPath) throw new Error("--patch requires a path");
+  } else if (arg.startsWith("--patch=")) {
+    patchPath = arg.slice("--patch=".length);
+  } else {
+    selected.push(arg);
+  }
+}
+
+const patchConfig = patchPath
+  ? [
+      "--config",
+      `patch."https://github.com/AirBee-Project/spatial-id-rs.git".spatial-id.path=${JSON.stringify(resolve(patchPath).replaceAll("\\", "/"))}`,
+    ]
+  : [];
+
 const generators: Record<string, () => void> = {
-  "spatial-id": generateSpatialId,
+  "spatial-id": () => generateSpatialId(noUpdate, patchConfig),
 };
-const selected = process.argv.slice(2);
 for (const name of selected) {
   if (!Object.hasOwn(generators, name)) {
     throw new Error(

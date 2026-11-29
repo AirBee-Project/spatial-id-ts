@@ -77,10 +77,11 @@
     "dist",
     "src",
     "!src/collection/wasm/gen",
+    "!src/collection/wasm/gen-parallel",
     "README.md"
   ],
   "scripts": {
-    "build": "tsup --config scripts/tsup.config.ts",
+    "build": "bun scripts/generate.ts --no-update && tsup --config scripts/tsup.config.ts",
     "clean": "rm -rf dist docs coverage wasm/*/target node_modules",
     "dev": "bun --conditions spatial-id-source playground/index.ts",
     "typecheck": "tsc --noEmit",

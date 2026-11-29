@@ -52,11 +52,22 @@ impl TryFrom<&JsValue> for Value {
     }
 }
 
-/// スレッドを使わない wasm32 で、JS の値を [`Send`] + [`Sync`] の文脈へ持ち込む。
+/// 呼び出し元スレッド外へ出ない JS の値を [`Send`] + [`Sync`] 境界へ渡すためのラッパー。
 #[derive(Clone, Default)]
-pub(crate) struct Local<T>(pub(crate) T);
+pub(crate) struct Local<T>(T);
 
-// SAFETY: スレッドを使わない wasm32 では、すべての値が1つのスレッドにとどまる
+impl<T> Local<T> {
+    pub(crate) fn new(value: T) -> Self {
+        Self(value)
+    }
+
+    /// フィールド直接アクセスによるクロージャの部分キャプチャを防ぎ、ラッパーごと保持させるために使う。
+    pub(crate) fn get(&self) -> &T {
+        &self.0
+    }
+}
+
+// SAFETY: wasm32 では二項演算を別スレッドへ分岐させないため、JS の値に触る処理は呼び出し元スレッドに留まる
 unsafe impl<T> Send for Local<T> {}
 unsafe impl<T> Sync for Local<T> {}
 
@@ -69,7 +80,7 @@ pub(crate) struct Failure(Local<Rc<RefCell<Option<JsValue>>>>);
 impl Failure {
     /// 最初の JS エラーだけを記録し、[`QueryError::Transform`] を返して評価を打ち切る。
     pub(crate) fn fail(&self, error: JsValue) -> QueryError {
-        let mut slot = self.0.0.borrow_mut();
+        let mut slot = self.0.get().borrow_mut();
         if slot.is_none() {
             *slot = Some(error);
         }
@@ -77,6 +88,6 @@ impl Failure {
     }
 
     pub(crate) fn take(&self) -> Option<JsValue> {
-        self.0.0.borrow_mut().take()
+        self.0.get().borrow_mut().take()
     }
 }

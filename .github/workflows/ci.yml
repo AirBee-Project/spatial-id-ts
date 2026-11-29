@@ -28,6 +28,9 @@ jobs:
       - name: Run unit tests
         run: bun run test
 
+      - name: Setup Wasm build
+        uses: ./.github/actions/setup-wasm
+
       - name: Build package
         run: bun run build
 
@@ -159,4 +162,4 @@ jobs:
             node10) module=commonjs ;;
             *) module=node16 ;;
           esac
-          npx tsc --noEmit --strict --lib es2022,dom --module "$module" --moduleResolution ${{ matrix.resolution }} index.ts
+          npx tsc --noEmit --strict --target es2022 --lib es2022,dom --module "$module" --moduleResolution ${{ matrix.resolution }} index.ts

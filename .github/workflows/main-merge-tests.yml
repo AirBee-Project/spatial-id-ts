@@ -52,5 +52,8 @@ jobs:
       - name: Run CI checks (Typecheck, Format, Lint, Test)
         run: bun run ci
 
+      - name: Setup Wasm build
+        uses: ./.github/actions/setup-wasm
+
       - name: Build package
         run: bun run build

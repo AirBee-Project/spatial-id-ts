@@ -10,13 +10,13 @@ use crate::codec::{Encode, decode_all, encode_entries};
 use crate::map::SpatialIdMap;
 use crate::set::SpatialIdSet;
 use crate::value::{Failure, Local, Value};
+use core::ops::{Bound, RangeBounds};
 use js_sys::{Array, Float64Array, Function, RangeError, TypeError};
 use spatial_id::query::merge_policy::{
     Average, KeepExisting, Max, Min, Overwrite, SaturatingSub, Sum,
 };
 use spatial_id::query::{FalloffPattern, Query as Inner, Source};
 use spatial_id::{FlexId, RangeId, Side};
-use std::ops::Bound;
 use wasm_bindgen::prelude::*;
 
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
@@ -328,19 +328,31 @@ impl Query {
         start: Option<f64>,
         end: Option<f64>,
     ) -> Result<(), JsError> {
-        let bound = |value: Option<f64>, name: &str, make: fn(i64) -> Bound<i64>| {
-            value.map_or(Ok(Bound::Unbounded), |v| integer(v, name).map(make))
-        };
+        let start_name = if kind == 0 { "value" } else { "start" };
+        let start = start.map(|v| integer::<i64>(v, start_name)).transpose()?;
+        let end = end.map(|v| integer::<i64>(v, "end")).transpose()?;
+        if let (Some(s), Some(e)) = (start, end)
+            && s > e
+        {
+            return Err(JsError::new(
+                "value range lower bound is greater than upper bound",
+            ));
+        }
         let range = (
-            bound(start, "start", Bound::Included)?,
-            bound(end, "end", Bound::Excluded)?,
+            start.map_or(Bound::Unbounded, Bound::Included),
+            end.map_or(Bound::Unbounded, Bound::Excluded),
         );
         let node = self.pop()?;
         let q = self.to_int(node);
         let q = match kind {
-            0 => q.filter_eq(integer(start.unwrap_or(f64::NAN), "value")?),
-            1 => q.filter_in(range),
-            2 => q.filter_not_in(range),
+            0 => {
+                let target = start.ok_or_else(|| JsError::new("value is required"))?;
+                q.filter_values(move |v| *v == target)
+            }
+            1 | 2 => {
+                let inside = kind == 1;
+                q.filter_values(move |v| range.contains(v) == inside)
+            }
             _ => return Err(JsError::new("unknown filter")),
         };
         self.stack.push(Node::Int(q));
@@ -355,13 +367,13 @@ impl Query {
         let node = self.pop()?;
         let q = self.to_js(node);
         let failure = self.failure.clone();
-        let f = Local(f);
+        let f = Local::new(f);
         let call = move |id: FlexId, value: &Value| -> Result<JsValue, JsValue> {
             let js = value.to_js();
             if with_id {
-                f.0.call2(&JsValue::UNDEFINED, &encode_flex_id(id), &js)
+                f.get().call2(&JsValue::UNDEFINED, &encode_flex_id(id), &js)
             } else {
-                f.0.call1(&JsValue::UNDEFINED, &js)
+                f.get().call1(&JsValue::UNDEFINED, &js)
             }
         };
         let q = match kind {
@@ -462,7 +474,7 @@ impl Query {
             q.get(targets)
         };
         Ok(if flex {
-            let result = output.into_flex_ids().collect::<Result<Vec<_>, _>>();
+            let result = output.flex_ids().collect::<Result<Vec<_>, _>>();
             encode_entries(self.finish(result)?.into_iter())
         } else {
             let result = output.collect::<Result<Vec<_>, _>>();

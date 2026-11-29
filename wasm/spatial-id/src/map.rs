@@ -1,7 +1,7 @@
 use crate::codec::{decode, decode_intervals, encode_entries};
 use crate::value::Value;
 use js_sys::Array;
-use spatial_id::collection::SpatialIdMap as Map;
+use spatial_id::collection::mem::SpatialIdMap as Map;
 use wasm_bindgen::prelude::*;
 
 /// 値は JS のプリミティブ（`number | string | boolean | null | undefined`）を保持し、JS の `===` で比べる。
@@ -37,12 +37,12 @@ impl SpatialIdMap {
 
     #[wasm_bindgen(js_name = getFlexIds, unchecked_return_type = "[Float64Array, unknown[]]")]
     pub fn get_flex_ids(&self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.get_flex_ids(decode(id)?)))
+        Ok(encode_entries(self.0.get(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(js_name = removeFlexIds, unchecked_return_type = "[Float64Array, unknown[]]")]
     pub fn remove_flex_ids(&mut self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.remove_flex_ids(decode(id)?)))
+        Ok(encode_entries(self.0.remove(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(js_name = getOverlapping, unchecked_return_type = "[Float64Array, unknown[]]")]
@@ -55,7 +55,9 @@ impl SpatialIdMap {
         unchecked_return_type = "[Float64Array, unknown[]]"
     )]
     pub fn get_overlapping_flex_ids(&self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.get_overlapping_flex_ids(decode(id)?)))
+        Ok(encode_entries(
+            self.0.get_overlapping(decode(id)?).flex_ids(),
+        ))
     }
 
     #[wasm_bindgen(
@@ -72,7 +74,7 @@ impl SpatialIdMap {
     )]
     pub fn remove_overlapping_flex_ids(&mut self, id: &[f64]) -> Result<Array, JsError> {
         Ok(encode_entries(
-            self.0.remove_overlapping_flex_ids(decode(id)?),
+            self.0.remove_overlapping(decode(id)?).flex_ids(),
         ))
     }
 
@@ -90,7 +92,7 @@ impl SpatialIdMap {
     )]
     pub fn spatial_face_neighbors_flex_ids(&self, id: &[f64]) -> Result<Array, JsError> {
         Ok(encode_entries(
-            self.0.spatial_face_neighbors_flex_ids(decode(id)?),
+            self.0.spatial_face_neighbors(decode(id)?).flex_ids(),
         ))
     }
 
@@ -148,6 +150,6 @@ impl SpatialIdMap {
 
     #[wasm_bindgen(js_name = flexEntries, unchecked_return_type = "[Float64Array, unknown[]]")]
     pub fn flex_entries(&self) -> Array {
-        encode_entries(self.0.iter_flex_ids())
+        encode_entries(self.0.iter().flex_ids())
     }
 }
