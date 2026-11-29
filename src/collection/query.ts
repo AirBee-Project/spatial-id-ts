@@ -7,8 +7,8 @@ import {
   decodeFlexIds,
   decodeIds,
   encodeId,
-  loadWasm,
-  RawQuery,
+  type RawQuery,
+  wasm,
 } from "./raw.js";
 import { SpatialIdMap, type SpatialIdValue } from "./spatialIdMap.js";
 import { SpatialIdSet } from "./spatialIdSet.js";
@@ -388,8 +388,7 @@ export class Query<V extends SpatialIdValue = SpatialIdValue> {
 
   /** Wasm の Query を作って演算を積む。積む途中で失敗したら、作った Query を解放してから投げる。 */
   private build(): RawQuery {
-    loadWasm();
-    const raw = new RawQuery();
+    const raw = new (wasm().Query)();
     try {
       this.emit(raw);
     } catch (e) {

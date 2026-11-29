@@ -8,6 +8,12 @@ mod query;
 mod set;
 mod value;
 
+#[cfg(all(feature = "parallel", target_arch = "wasm32"))]
+#[global_allocator]
+static ALLOCATOR: talc::wasm_sharded::ShardedTalc = talc::wasm_sharded::ShardedTalc::new();
+
 pub use map::SpatialIdMap;
 pub use query::Query;
 pub use set::SpatialIdSet;
+#[cfg(feature = "parallel")]
+pub use wasm_bindgen_rayon::init_thread_pool;
