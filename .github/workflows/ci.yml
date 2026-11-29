@@ -28,6 +28,9 @@ jobs:
       - name: Run unit tests
         run: bun run test
 
+      - name: Setup Wasm build
+        uses: ./.github/actions/setup-wasm
+
       - name: Build package
         run: bun run build
 
