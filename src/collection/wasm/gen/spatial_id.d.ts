@@ -10,8 +10,6 @@ export class HttpSpatialIdMap {
     [Symbol.dispose](): void;
     count(): Promise<number>;
     flatSingleIds(allowed_intervals?: Float64Array | number[] | null): Promise<[Float64Array, unknown[]]>;
-    getFlexIds(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
-    getOverlappingFlexIds(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
     getOverlapping(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
     get(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
     isEmpty(): boolean;
@@ -28,8 +26,6 @@ export class HttpSpatialIdSet {
     [Symbol.dispose](): void;
     count(): Promise<number>;
     flatSingleIds(allowed_intervals?: Float64Array | number[] | null): Promise<Float64Array>;
-    getFlexIds(id: Float64Array | number[]): Promise<Float64Array>;
-    getOverlappingFlexIds(id: Float64Array | number[]): Promise<Float64Array>;
     getOverlapping(id: Float64Array | number[]): Promise<Float64Array>;
     get(id: Float64Array | number[]): Promise<Float64Array>;
     isEmpty(): boolean;
@@ -53,17 +49,19 @@ export class Query {
      */
     falloff(axis: number, z: number, radius: number, direction: number | null | undefined, pattern: number, policy: number): void;
     /**
-     * [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。FlexId では返せない。
+     * [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。
+     *
+     * 非同期の評価は RangeId で返すので、同じ領域を表す FlexId に直して返す。
      *
      * `signal` が中断されると、`signal.reason` で reject する。
      */
     getAsync(targets: Float64Array | number[] | null | undefined, overlapping: boolean, signal?: AbortSignal | null): Promise<[Float64Array, unknown[]]>;
     /**
-     * `targets` の中にある部分を `[ID の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
+     * `targets` の中にある部分を `[FlexId の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
      *
-     * `overlapping` のとき `targets` で切り取らず、`flex` のとき ID を FlexId の数値列で返す。
+     * `overlapping` のとき `targets` で切り取らない。
      */
-    get(targets: Float64Array | number[] | null | undefined, overlapping: boolean, flex: boolean): [Float64Array, unknown[]];
+    get(targets: Float64Array | number[] | null | undefined, overlapping: boolean): [Float64Array, unknown[]];
     /**
      * 積んだ2つを `policy` で重ね合わせる。
      */
@@ -100,21 +98,18 @@ export class SpatialIdMap {
     difference(other: SpatialIdMap): SpatialIdMap;
     entries(): [Float64Array, unknown[]];
     flatSingleIds(allowed_intervals?: Float64Array | number[] | null): [Float64Array, unknown[]];
-    flexEntries(): [Float64Array, unknown[]];
-    getFlexIds(id: Float64Array | number[]): [Float64Array, unknown[]];
-    getOverlappingFlexIds(id: Float64Array | number[]): [Float64Array, unknown[]];
     getOverlapping(id: Float64Array | number[]): [Float64Array, unknown[]];
+    /**
+     * 取得系は `[FlexId の数値列, 値の配列]` を返す。`RangeId` と `SingleId` への変換は TS 側で行う。
+     */
     get(id: Float64Array | number[]): [Float64Array, unknown[]];
     insert(id: Float64Array | number[], value: unknown): void;
     intersection(other: SpatialIdMap): SpatialIdMap;
     isEmpty(): boolean;
     constructor();
     reconstructedTimeRanges(allowed_intervals?: Float64Array | number[] | null): [Float64Array, unknown[]];
-    removeFlexIds(id: Float64Array | number[]): [Float64Array, unknown[]];
-    removeOverlappingFlexIds(id: Float64Array | number[]): [Float64Array, unknown[]];
     removeOverlapping(id: Float64Array | number[]): [Float64Array, unknown[]];
     remove(id: Float64Array | number[]): [Float64Array, unknown[]];
-    spatialFaceNeighborsFlexIds(id: Float64Array | number[]): [Float64Array, unknown[]];
     spatialFaceNeighbors(id: Float64Array | number[]): [Float64Array, unknown[]];
     union(other: SpatialIdMap): SpatialIdMap;
 }
@@ -126,11 +121,11 @@ export class SpatialIdSet {
     count(): number;
     difference(other: SpatialIdSet): SpatialIdSet;
     flatSingleIds(allowed_intervals?: Float64Array | number[] | null): Float64Array;
-    flexIds(): Float64Array;
     static fromMap(map: SpatialIdMap): SpatialIdSet;
-    getFlexIds(id: Float64Array | number[]): Float64Array;
-    getOverlappingFlexIds(id: Float64Array | number[]): Float64Array;
     getOverlapping(id: Float64Array | number[]): Float64Array;
+    /**
+     * 取得系は FlexId の数値列を返す。`RangeId` と `SingleId` への変換は TS 側で行う。
+     */
     get(id: Float64Array | number[]): Float64Array;
     ids(): Float64Array;
     insert(id: Float64Array | number[]): void;
@@ -138,11 +133,8 @@ export class SpatialIdSet {
     isEmpty(): boolean;
     constructor();
     reconstructedTimeRanges(allowed_intervals?: Float64Array | number[] | null): Float64Array;
-    removeFlexIds(id: Float64Array | number[]): Float64Array;
-    removeOverlappingFlexIds(id: Float64Array | number[]): Float64Array;
     removeOverlapping(id: Float64Array | number[]): Float64Array;
     remove(id: Float64Array | number[]): Float64Array;
-    spatialFaceNeighborsFlexIds(id: Float64Array | number[]): Float64Array;
     spatialFaceNeighbors(id: Float64Array | number[]): Float64Array;
     union(other: SpatialIdSet): SpatialIdSet;
 }
@@ -159,25 +151,21 @@ export interface InitOutput {
     readonly httpspatialidmap_count: (a: number) => any;
     readonly httpspatialidmap_flatSingleIds: (a: number, b: number, c: number) => [number, number, number];
     readonly httpspatialidmap_get: (a: number, b: number, c: number) => [number, number, number];
-    readonly httpspatialidmap_getFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly httpspatialidmap_getOverlapping: (a: number, b: number, c: number) => [number, number, number];
-    readonly httpspatialidmap_getOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly httpspatialidmap_isEmpty: (a: number) => number;
     readonly httpspatialidmap_open: (a: number, b: number, c: number, d: number) => any;
     readonly httpspatialidmap_reconstructedTimeRanges: (a: number, b: number, c: number) => [number, number, number];
     readonly httpspatialidset_count: (a: number) => any;
     readonly httpspatialidset_flatSingleIds: (a: number, b: number, c: number) => [number, number, number];
     readonly httpspatialidset_get: (a: number, b: number, c: number) => [number, number, number];
-    readonly httpspatialidset_getFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly httpspatialidset_getOverlapping: (a: number, b: number, c: number) => [number, number, number];
-    readonly httpspatialidset_getOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly httpspatialidset_isEmpty: (a: number) => number;
     readonly httpspatialidset_open: (a: number, b: number) => any;
     readonly httpspatialidset_reconstructedTimeRanges: (a: number, b: number, c: number) => [number, number, number];
     readonly query_binary: (a: number, b: number) => [number, number];
     readonly query_extrude: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_falloff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
-    readonly query_get: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly query_get: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly query_getAsync: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly query_merge: (a: number, b: number) => [number, number];
     readonly query_new: () => number;
@@ -198,33 +186,24 @@ export interface InitOutput {
     readonly spatialidmap_difference: (a: number, b: number) => number;
     readonly spatialidmap_entries: (a: number) => any;
     readonly spatialidmap_flatSingleIds: (a: number, b: number, c: number) => [number, number, number];
-    readonly spatialidmap_flexEntries: (a: number) => any;
     readonly spatialidmap_get: (a: number, b: number, c: number) => [number, number, number];
-    readonly spatialidmap_getFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly spatialidmap_getOverlapping: (a: number, b: number, c: number) => [number, number, number];
-    readonly spatialidmap_getOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly spatialidmap_insert: (a: number, b: number, c: number, d: any) => [number, number];
     readonly spatialidmap_intersection: (a: number, b: number) => number;
     readonly spatialidmap_isEmpty: (a: number) => number;
     readonly spatialidmap_new: () => number;
     readonly spatialidmap_reconstructedTimeRanges: (a: number, b: number, c: number) => [number, number, number];
     readonly spatialidmap_remove: (a: number, b: number, c: number) => [number, number, number];
-    readonly spatialidmap_removeFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly spatialidmap_removeOverlapping: (a: number, b: number, c: number) => [number, number, number];
-    readonly spatialidmap_removeOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly spatialidmap_spatialFaceNeighbors: (a: number, b: number, c: number) => [number, number, number];
-    readonly spatialidmap_spatialFaceNeighborsFlexIds: (a: number, b: number, c: number) => [number, number, number];
     readonly spatialidmap_union: (a: number, b: number) => number;
     readonly spatialidset_clear: (a: number) => void;
     readonly spatialidset_count: (a: number) => number;
     readonly spatialidset_difference: (a: number, b: number) => number;
     readonly spatialidset_flatSingleIds: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly spatialidset_flexIds: (a: number) => [number, number];
     readonly spatialidset_fromMap: (a: number) => number;
     readonly spatialidset_get: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly spatialidset_getFlexIds: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_getOverlapping: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly spatialidset_getOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_ids: (a: number) => [number, number];
     readonly spatialidset_insert: (a: number, b: number, c: number) => [number, number];
     readonly spatialidset_intersection: (a: number, b: number) => number;
@@ -232,11 +211,8 @@ export interface InitOutput {
     readonly spatialidset_new: () => number;
     readonly spatialidset_reconstructedTimeRanges: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_remove: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly spatialidset_removeFlexIds: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_removeOverlapping: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly spatialidset_removeOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_spatialFaceNeighbors: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly spatialidset_spatialFaceNeighborsFlexIds: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_union: (a: number, b: number) => number;
     readonly wasm_bindgen_6f10c7977313fd49___convert__closures_____invoke___js_sys_f2ad1fd87cc818fc___Function_fn_wasm_bindgen_6f10c7977313fd49___JsValue_____wasm_bindgen_6f10c7977313fd49___sys__Undefined___js_sys_f2ad1fd87cc818fc___Function_fn_wasm_bindgen_6f10c7977313fd49___JsValue_____wasm_bindgen_6f10c7977313fd49___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen_6f10c7977313fd49___convert__closures_____invoke___wasm_bindgen_6f10c7977313fd49___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_6f10c7977313fd49___JsError___true_: (a: number, b: number, c: any) => [number, number];

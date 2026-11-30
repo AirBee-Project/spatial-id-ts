@@ -32,7 +32,7 @@ describe("SpatialIdMap の挿入と取得", () => {
     expect(singles(map.get(SingleId.create(4, 3, 3, 1)))).toEqual([
       ["4/3/3/1", "a"],
     ]);
-    expect(map.get(SingleId.create(4, 3, 4, 1))).toEqual([]);
+    expect([...map.get(SingleId.create(4, 3, 4, 1))]).toEqual([]);
   });
 
   it("プリミティブ値をそのまま保持でき、undefined も消えない", () => {
@@ -42,7 +42,7 @@ describe("SpatialIdMap の挿入と取得", () => {
       expect(singles(map.get(first))).toEqual([["4/3/2/1", value]]);
     }
     const nanMap = new SpatialIdMap([[first, Number.NaN]]);
-    expect(Number.isNaN(nanMap.get(first)[0]?.[1])).toBe(true);
+    expect(Number.isNaN([...nanMap.get(first)][0]?.[1])).toBe(true);
   });
 
   it("プリミティブ以外の値を挿入すると TypeError を投げる", () => {
@@ -63,7 +63,7 @@ describe("SpatialIdMap の挿入と取得", () => {
       [second, 20],
     ]);
     expect(singles(map.remove(first))).toEqual([["4/3/2/1", 10]]);
-    expect(map.get(first)).toEqual([]);
+    expect([...map.get(first)]).toEqual([]);
     expect(singles(map)).toEqual([["4/3/2/2", 20]]);
     expect(map.count()).toBe([...map].length);
   });
@@ -81,7 +81,7 @@ describe("SpatialIdMap の FlexId で返すメソッド", () => {
 
   it("挿入した FlexId と値をそのまま返す", () => {
     const map = new SpatialIdMap([[flex, "a"]]);
-    const entries = [...map.iterFlexIds()];
+    const entries = [...map.iter().flexIds()];
     expect(entries).toHaveLength(1);
     expect(entries[0]?.[0].equals(flex)).toBe(true);
     expect(entries[0]?.[1]).toBe("a");
@@ -90,9 +90,10 @@ describe("SpatialIdMap の FlexId で返すメソッド", () => {
   it("getFlexIds は重なる部分を FlexId と値で返す", () => {
     const map = new SpatialIdMap([[RangeId.create(4, 3, [2, 3], 1), 10]]);
     expect(
-      map
-        .getFlexIds(SingleId.create(4, 3, 3, 1))
-        .map(([id, v]) => [id.toString(), v]),
+      [...map.get(SingleId.create(4, 3, 3, 1)).flexIds()].map(([id, v]) => [
+        id.toString(),
+        v,
+      ]),
     ).toEqual([["4/3|4/3|4/1", 10]]);
   });
 
@@ -102,7 +103,7 @@ describe("SpatialIdMap の FlexId で返すメソッド", () => {
       [second, 20],
     ]);
     expect(
-      map.removeFlexIds(first).map(([id, v]) => [id.toString(), v]),
+      [...map.remove(first).flexIds()].map(([id, v]) => [id.toString(), v]),
     ).toEqual([["4/3|4/2|4/1", 10]]);
     expect(singles(map)).toEqual([["4/3/2/2", 20]]);
   });
@@ -224,7 +225,10 @@ describe("SpatialIdMap の切り取らない取得と削除", () => {
       ["4/3/3/1", "a"],
     ]);
     expect(
-      map.getOverlappingFlexIds(target).map(([id, v]) => [id.toString(), v]),
+      [...map.getOverlapping(target).flexIds()].map(([id, v]) => [
+        id.toString(),
+        v,
+      ]),
     ).toEqual([["4/3|3/1|4/1", "a"]]);
   });
 
@@ -243,7 +247,10 @@ describe("SpatialIdMap の切り取らない取得と削除", () => {
   it("removeOverlappingFlexIds は取り除いた ID を FlexId と値で返す", () => {
     const map = new SpatialIdMap([[range, 1]]);
     expect(
-      map.removeOverlappingFlexIds(target).map(([id, v]) => [id.toString(), v]),
+      [...map.removeOverlapping(target).flexIds()].map(([id, v]) => [
+        id.toString(),
+        v,
+      ]),
     ).toEqual([["4/3|3/1|4/1", 1]]);
     expect(map.isEmpty()).toBe(true);
   });
@@ -261,7 +268,7 @@ describe("SpatialIdMap の面で接する ID", () => {
       ["4/3/2/1", "x"],
       ["4/4/1/1", "f"],
     ]);
-    expect(map.spatialFaceNeighborsFlexIds(target)).toHaveLength(2);
+    expect([...map.spatialFaceNeighbors(target).flexIds()]).toHaveLength(2);
   });
 });
 

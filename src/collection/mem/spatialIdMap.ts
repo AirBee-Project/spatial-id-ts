@@ -3,9 +3,9 @@ import type { RangeId } from "../../spatial-id/rangeId.js";
 import type { SingleId } from "../../spatial-id/singleId.js";
 import type { SpatialId } from "../../spatial-id/spatialId.js";
 import { AllowedIntervals } from "../../time/allowedIntervals.js";
+import { SpatialIdIter } from "../iter.js";
 import {
   decodeEntries,
-  decodeFlexIds,
   decodeIds,
   decodeSingleIds,
   encodeId,
@@ -91,77 +91,28 @@ export class SpatialIdMap<V extends SpatialIdValue = SpatialIdValue>
   }
 
   /** `id` と重なる部分を `id` で切り取り、値と組にして返す。 */
-  public get(id: SpatialId): [RangeId, V][] {
-    return decodeEntries(this.owner.raw.get(encodeId(id)), decodeIds);
+  public get(id: SpatialId): SpatialIdIter<[FlexId, V]> {
+    return new SpatialIdIter(this.owner.raw.get(encodeId(id)));
   }
 
   /** `id` と重なる部分を取り除き、取り除いた部分を値と組にして返す。 */
-  public remove(id: SpatialId): [RangeId, V][] {
-    return decodeEntries(this.owner.raw.remove(encodeId(id)), decodeIds);
-  }
-
-  /** {@link SpatialIdMap.get} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
-  public getFlexIds(id: SpatialId): [FlexId, V][] {
-    return decodeEntries(
-      this.owner.raw.getFlexIds(encodeId(id)),
-      decodeFlexIds,
-    );
-  }
-
-  /** {@link SpatialIdMap.remove} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
-  public removeFlexIds(id: SpatialId): [FlexId, V][] {
-    return decodeEntries(
-      this.owner.raw.removeFlexIds(encodeId(id)),
-      decodeFlexIds,
-    );
+  public remove(id: SpatialId): SpatialIdIter<[FlexId, V]> {
+    return new SpatialIdIter(this.owner.raw.remove(encodeId(id)));
   }
 
   /** {@link SpatialIdMap.get} と異なり切り取らず、`id` と重なる ID をそのまま値と組にして返す。 */
-  public getOverlapping(id: SpatialId): [RangeId, V][] {
-    return decodeEntries(
-      this.owner.raw.getOverlapping(encodeId(id)),
-      decodeIds,
-    );
-  }
-
-  /** {@link SpatialIdMap.getOverlapping} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
-  public getOverlappingFlexIds(id: SpatialId): [FlexId, V][] {
-    return decodeEntries(
-      this.owner.raw.getOverlappingFlexIds(encodeId(id)),
-      decodeFlexIds,
-    );
+  public getOverlapping(id: SpatialId): SpatialIdIter<[FlexId, V]> {
+    return new SpatialIdIter(this.owner.raw.getOverlapping(encodeId(id)));
   }
 
   /** {@link SpatialIdMap.remove} と異なり切り取らず、`id` と重なる ID をそのまま取り除き、値と組にして返す。 */
-  public removeOverlapping(id: SpatialId): [RangeId, V][] {
-    return decodeEntries(
-      this.owner.raw.removeOverlapping(encodeId(id)),
-      decodeIds,
-    );
-  }
-
-  /** {@link SpatialIdMap.removeOverlapping} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
-  public removeOverlappingFlexIds(id: SpatialId): [FlexId, V][] {
-    return decodeEntries(
-      this.owner.raw.removeOverlappingFlexIds(encodeId(id)),
-      decodeFlexIds,
-    );
+  public removeOverlapping(id: SpatialId): SpatialIdIter<[FlexId, V]> {
+    return new SpatialIdIter(this.owner.raw.removeOverlapping(encodeId(id)));
   }
 
   /** `id` と面で接している ID を、重複なく値と組にして返す。`id` 自身と重なる ID は除く。 */
-  public spatialFaceNeighbors(id: SpatialId): [RangeId, V][] {
-    return decodeEntries(
-      this.owner.raw.spatialFaceNeighbors(encodeId(id)),
-      decodeIds,
-    );
-  }
-
-  /** {@link SpatialIdMap.spatialFaceNeighbors} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
-  public spatialFaceNeighborsFlexIds(id: SpatialId): [FlexId, V][] {
-    return decodeEntries(
-      this.owner.raw.spatialFaceNeighborsFlexIds(encodeId(id)),
-      decodeFlexIds,
-    );
+  public spatialFaceNeighbors(id: SpatialId): SpatialIdIter<[FlexId, V]> {
+    return new SpatialIdIter(this.owner.raw.spatialFaceNeighbors(encodeId(id)));
   }
 
   /**
@@ -223,17 +174,14 @@ export class SpatialIdMap<V extends SpatialIdValue = SpatialIdValue>
     this.owner.raw.clear();
   }
 
-  /** マップの中身を {@link RangeId} と値の組で返す。最初の組を取り出した時点の中身を返す。 */
-  public *[Symbol.iterator](): Generator<[RangeId, V]> {
-    yield* decodeEntries<RangeId, V>(this.owner.raw.entries(), decodeIds);
+  /** マップの中身を返す。{@link SpatialIdIter.flexIds} で、内部で持つ {@link FlexId} のまま受け取れる。 */
+  public iter(): SpatialIdIter<[FlexId, V]> {
+    return new SpatialIdIter(this.owner.raw.entries());
   }
 
-  /** `for...of` と同じだが、内部で持つ {@link FlexId} と値の組をそのまま返す。 */
-  public *iterFlexIds(): Generator<[FlexId, V]> {
-    yield* decodeEntries<FlexId, V>(
-      this.owner.raw.flexEntries(),
-      decodeFlexIds,
-    );
+  /** マップの中身を {@link RangeId} と値の組で返す。最初の組を取り出した時点の中身を返す。 */
+  public *[Symbol.iterator](): Generator<[RangeId, V]> {
+    yield* this.iter();
   }
 
   /**

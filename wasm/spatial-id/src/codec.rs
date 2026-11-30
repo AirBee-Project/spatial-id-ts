@@ -4,6 +4,9 @@
 //! - FlexId で返す ID: `[fz, f, xz, x, yz, y, tz, t]`
 //! - SingleId で返す ID: `[z, f, x, y, i, t]`
 //!
+//! コレクションと Query の取得結果は FlexId で返し、RangeId と SingleId への変換は TS 側で行う。
+//! 時間の再構成（`reconstructedTimeRanges`）は RangeId、`flatSingleIds` は SingleId で返す。
+//!
 //! 複数の ID を返すときは、1つ分の数値列を連ねる。
 //! `AllowedIntervals` は候補の秒数の列で受け取り、省略すると `None` として扱う。
 
