@@ -485,15 +485,15 @@ impl Query {
     #[wasm_bindgen(js_name = toMap)]
     pub fn to_map(mut self) -> Result<SpatialIdMap, JsValue> {
         let node = self.single()?;
-        let result = self.to_js(node).into_map();
+        let result = self.to_js(node).get(..).collect();
         self.finish(result).map(SpatialIdMap)
     }
 
     #[wasm_bindgen(js_name = toSet)]
     pub fn to_set(mut self) -> Result<SpatialIdSet, JsValue> {
         let result = match self.single()? {
-            Node::Js(q) => q.into_set(),
-            Node::Int(q) => q.into_set(),
+            Node::Js(q) => q.get(..).map(|r| r.map(|(id, _)| id)).collect(),
+            Node::Int(q) => q.get(..).map(|r| r.map(|(id, _)| id)).collect(),
         };
         self.finish(result).map(SpatialIdSet)
     }

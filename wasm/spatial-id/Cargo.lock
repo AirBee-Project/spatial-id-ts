@@ -206,8 +206,9 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 [[package]]
 name = "spatial-id"
 version = "0.1.1"
-source = "git+https://github.com/AirBee-Project/spatial-id-rs.git?branch=main#aa1c5265656f11bed3dc40704bbfe844cde6f179"
+source = "git+https://github.com/AirBee-Project/spatial-id-rs.git?branch=main#1679fbd340425409d72aaec7827ab409195abc02"
 dependencies = [
+ "futures-util",
  "hashbrown",
  "libm",
  "rayon",
