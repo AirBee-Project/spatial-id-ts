@@ -51,7 +51,6 @@ interface BuildOptions {
   profile: "release" | "parallel";
   toolchain?: string;
   extraCargoArgs?: string[];
-  optLevel: "-Oz" | "-O3";
   parallel?: boolean;
 }
 
@@ -65,7 +64,6 @@ function buildWasm(opts: BuildOptions): void {
     profile,
     toolchain,
     extraCargoArgs = [],
-    optLevel,
     parallel = false,
   } = opts;
 
@@ -101,6 +99,9 @@ function buildWasm(opts: BuildOptions): void {
       "--target",
       "web",
       "--omit-default-module-path",
+      // 関数名の一覧は実行に使わず、Wasm の半分ほどを占める
+      "--remove-name-section",
+      "--remove-producers-section",
       "--out-dir",
       outDir,
       "--out-name",
@@ -114,9 +115,12 @@ function buildWasm(opts: BuildOptions): void {
   if (has("wasm-opt")) {
     // --all-features を付けると、binaryen 133 は Bun（JavaScriptCore）が読めない import の形式で書き出す。
     // 付けなければ、Rust が書いた target_features の範囲で最適化する。
-    run(["wasm-opt", optLevel, wasmPath, "-o", wasmPath]);
+    // 速度を優先して -O3 にする。-Oz は小さくなるが、遅くなる最適化も含む。
+    run(["wasm-opt", "-O3", wasmPath, "-o", wasmPath]);
+  } else if (process.env["CI"]) {
+    throw new Error("wasm-opt is required in CI");
   } else {
-    console.warn("wasm-opt is not found; skipped size optimization");
+    console.warn("wasm-opt is not found; skipped optimization");
   }
 
   rmSync(join(outDir, `${outName}_bg.wasm.d.ts`));
@@ -183,7 +187,6 @@ function generateSpatialId(noUpdate: boolean, patchConfig: string[]): void {
     outName: "spatial_id",
     profile: "release",
     extraCargoArgs: patchConfig,
-    optLevel: "-Oz",
   });
 
   buildWasm({
@@ -201,7 +204,6 @@ function generateSpatialId(noUpdate: boolean, patchConfig: string[]): void {
       ".cargo/parallel.toml",
       ...patchConfig,
     ],
-    optLevel: "-O3",
     parallel: true,
   });
 
