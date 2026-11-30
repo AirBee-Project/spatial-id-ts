@@ -100,9 +100,9 @@ jobs:
       - name: Use collection (Wasm) across subpaths
         working-directory: consumer
         run: |
-          body='const id = SingleId.create(20, 0, 100, 200); const map = new SpatialIdMap([[id, 10]]); const out = map.query().get(id).map(([r, v]) => `${r}=${v}`).join(","); if (out !== "20/0/100/200=10") throw new Error(out); console.log(out);'
-          esm="import { SingleId } from \"@airbee-project/spatial-id/spatial-id\"; import { SpatialIdMap } from \"@airbee-project/spatial-id/collection\"; $body"
-          cjs="const { SingleId } = require(\"@airbee-project/spatial-id/spatial-id\"); const { SpatialIdMap } = require(\"@airbee-project/spatial-id/collection\"); $body"
+          body='const id = SingleId.create(20, 0, 100, 200); const map = new SpatialIdMap([[id, 10]]); const out = Query.from(map).get(id).map(([r, v]) => `${r}=${v}`).join(","); if (out !== "20/0/100/200=10") throw new Error(out); console.log(out);'
+          esm="import { SingleId } from \"@airbee-project/spatial-id/spatial-id\"; import { SpatialIdMap } from \"@airbee-project/spatial-id/collection/mem\"; import { Query } from \"@airbee-project/spatial-id/query\"; $body"
+          cjs="const { SingleId } = require(\"@airbee-project/spatial-id/spatial-id\"); const { SpatialIdMap } = require(\"@airbee-project/spatial-id/collection/mem\"); const { Query } = require(\"@airbee-project/spatial-id/query\"); $body"
           case "${{ matrix.runtime }}" in
             node-esm) node --input-type=module -e "$esm" ;;
             node-cjs) node -e "$cjs" ;;
@@ -149,12 +149,17 @@ jobs:
           import { SingleId, SpatialIdError } from "@airbee-project/spatial-id/spatial-id";
           import { AllowedIntervals, Interval } from "@airbee-project/spatial-id/time";
           import { Coordinate } from "@airbee-project/spatial-id/geometry";
-          import { Query, SpatialIdMap, SpatialIdSet } from "@airbee-project/spatial-id/collection";
+          import { enableParallel } from "@airbee-project/spatial-id/collection";
+          import { SpatialIdMap, SpatialIdSet } from "@airbee-project/spatial-id/collection/mem";
+          import { SpatialIdMap as HttpSpatialIdMap } from "@airbee-project/spatial-id/collection/http";
+          import { Query } from "@airbee-project/spatial-id/query";
           export const id: SingleId = Coordinate.create(35, 139, 0).singleId(20);
           export const set = new SpatialIdSet([id.timeWith(Interval.HOUR, 0)]);
           export const ranges = set.reconstructedTimeRanges(AllowedIntervals.calendar());
           export const map = new SpatialIdMap([[id, 1]]);
-          export const q: Query<number> = map.query().shiftX(20, 1);
+          export const q: Query<number> = Query.from(map).shiftX(20, 1);
+          export const remote: Promise<HttpSpatialIdMap<number>> = HttpSpatialIdMap.open("https://example.com/a.sid", "u32");
+          export const parallel: Promise<boolean> = enableParallel();
           export type T = [SpatialIdError];
           EOF
           case "${{ matrix.resolution }}" in

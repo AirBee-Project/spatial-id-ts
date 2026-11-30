@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { SpatialIdMap } from "../../collection/mem/spatialIdMap.js";
+import { SpatialIdSet } from "../../collection/mem/spatialIdSet.js";
 import { RangeId } from "../../spatial-id/rangeId.js";
 import { SingleId } from "../../spatial-id/singleId.js";
-import { SpatialIdMap } from "../spatialIdMap.js";
-import { SpatialIdSet } from "../spatialIdSet.js";
+import { Query } from "../query.js";
 
 /** z=20 の f=0、y=0 の行の、x 番目の ID。 */
 function at(x: number): SingleId {
@@ -35,8 +36,7 @@ function mapOf(entries: [number, number][]): SpatialIdMap<number> {
 
 describe("Query の単項演算", () => {
   it("shiftX は X 方向へ平行移動する", () => {
-    const out = mapOf([[100, 4]])
-      .query()
+    const out = Query.from(mapOf([[100, 4]]))
       .shiftX(20, 3)
       .get();
     expect(row(out)).toEqual(new Map([[103, 4]]));
@@ -47,14 +47,17 @@ describe("Query の単項演算", () => {
       [SingleId.create(6, 3, 10, 20), 1],
       [RangeId.create(5, [-2, 1], [0, 3], 7), 2],
     ]);
-    const fused = map.query().shiftFxy(6, 2, 5, -1).get();
-    const chained = map.query().shiftF(6, 2).shiftX(6, 5).shiftY(6, -1).get();
+    const fused = Query.from(map).shiftFxy(6, 2, 5, -1).get();
+    const chained = Query.from(map)
+      .shiftF(6, 2)
+      .shiftX(6, 5)
+      .shiftY(6, -1)
+      .get();
     expect(ids(fused)).toEqual(ids(chained));
   });
 
   it("falloffX は距離に比例して値を減らす", () => {
-    const out = mapOf([[100, 4]])
-      .query()
+    const out = Query.from(mapOf([[100, 4]]))
       .falloffX(20, 2, "sum")
       .get();
     expect(row(out)).toEqual(
@@ -73,13 +76,12 @@ describe("Query の単項演算", () => {
       [100, 4],
       [102, 4],
     ]);
-    expect(row(map.query().falloffX(20, 2, "sum").get()).get(101)).toBe(4);
-    expect(row(map.query().falloffX(20, 2, "max").get()).get(101)).toBe(2);
+    expect(row(Query.from(map).falloffX(20, 2, "sum").get()).get(101)).toBe(4);
+    expect(row(Query.from(map).falloffX(20, 2, "max").get()).get(101)).toBe(2);
   });
 
   it("falloffX は direction で片側にだけ広げる", () => {
-    const out = mapOf([[100, 4]])
-      .query()
+    const out = Query.from(mapOf([[100, 4]]))
       .falloffX(20, 2, "sum", { direction: "upper" })
       .get();
     expect([...row(out).keys()]).toEqual([100, 101, 102]);
@@ -100,21 +102,22 @@ describe("Query の単項演算", () => {
       children.map(([f, x, y, v]) => [SingleId.create(20, f, x, y), v]),
     );
     const parent = SingleId.create(19, 0, 0, 0);
-    expect(map.query().zoomOut(19, "average").toMap().get(parent)[0]?.[1]).toBe(
-      45,
+    expect(
+      Query.from(map).zoomOut(19, "average").toMap().get(parent)[0]?.[1],
+    ).toBe(45);
+    expect(Query.from(map).zoomOut(19, "max").toMap().get(parent)[0]?.[1]).toBe(
+      80,
     );
-    expect(map.query().zoomOut(19, "max").toMap().get(parent)[0]?.[1]).toBe(80);
   });
 
   it("zoomOut は数値でない値も overwrite でまとめられる", () => {
     const map = new SpatialIdMap<string>([[SingleId.create(20, 0, 0, 0), "a"]]);
-    const out = map.query().zoomOut(19, "overwrite").get();
+    const out = Query.from(map).zoomOut(19, "overwrite").get();
     expect(out.map(([id, v]) => [String(id), v])).toEqual([["19/0/0/0", "a"]]);
   });
 
   it("extrudeX は X の範囲へ引き延ばす", () => {
-    const out = mapOf([[100, 4]])
-      .query()
+    const out = Query.from(mapOf([[100, 4]]))
       .extrudeX(20, 100, 102, "overwrite")
       .get();
     expect(row(out)).toEqual(
@@ -133,34 +136,34 @@ describe("Query の単項演算", () => {
       [2, 70],
       [3, 80],
     ]);
-    expect([...row(map.query().filterEq(70).get()).keys()]).toEqual([2]);
+    expect([...row(Query.from(map).filterEq(70).get()).keys()]).toEqual([2]);
     expect([
-      ...row(map.query().filterIn({ start: 40, end: 80 }).get()).keys(),
+      ...row(Query.from(map).filterIn({ start: 40, end: 80 }).get()).keys(),
     ]).toEqual([1, 2]);
     expect([
-      ...row(map.query().filterNotIn({ start: 40, end: 80 }).get()).keys(),
+      ...row(Query.from(map).filterNotIn({ start: 40, end: 80 }).get()).keys(),
     ]).toEqual([0, 3]);
-    expect([...row(map.query().filterIn({ end: 40 }).get()).keys()]).toEqual([
-      0,
-    ]);
+    expect([
+      ...row(Query.from(map).filterIn({ end: 40 }).get()).keys(),
+    ]).toEqual([0]);
   });
 });
 
 describe("Query の値の変換", () => {
   it("mapValues は値を別の型へ写す", () => {
-    const out = mapOf([[0, 1]])
-      .query()
+    const out = Query.from(mapOf([[0, 1]]))
       .mapValues((v) => `v${v}`)
       .get();
     expect([...row(out).values()]).toEqual(["v1"]);
   });
 
   it("filterMapValues は undefined を返した要素を取り除く", () => {
-    const out = mapOf([
-      [0, 1],
-      [1, 15],
-    ])
-      .query()
+    const out = Query.from(
+      mapOf([
+        [0, 1],
+        [1, 15],
+      ]),
+    )
       .filterMapValues((v) => (v > 10 ? String(v) : undefined))
       .get();
     expect(row(out)).toEqual(new Map([[1, "15"]]));
@@ -171,13 +174,11 @@ describe("Query の値の変換", () => {
       [0, 1],
       [1, 2],
     ]);
-    const kept = map
-      .query()
+    const kept = Query.from(map)
       .filter((id) => id.xIndex === 1)
       .get();
     expect(row(kept)).toEqual(new Map([[1, 2]]));
-    const mapped = map
-      .query()
+    const mapped = Query.from(map)
       .map((id, v) => id.xIndex * 10 + v)
       .get();
     expect(row(mapped)).toEqual(
@@ -189,8 +190,7 @@ describe("Query の値の変換", () => {
   });
 
   it("写した値に数値の演算を続けられる", () => {
-    const out = new SpatialIdMap<string>([[at(100), "4"]])
-      .query()
+    const out = Query.from(new SpatialIdMap<string>([[at(100), "4"]]))
       .mapValues(Number)
       .falloffX(20, 2, "sum")
       .get();
@@ -209,7 +209,7 @@ describe("Query の二項演算", () => {
   ]);
 
   it("merge は重なる部分を policy でまとめ、片側だけの部分を残す", () => {
-    expect(row(a.query().merge(b.query(), "sum").get())).toEqual(
+    expect(row(Query.from(a).merge(Query.from(b), "sum").get())).toEqual(
       new Map([
         [100, 7],
         [101, 7],
@@ -219,15 +219,21 @@ describe("Query の二項演算", () => {
   });
 
   it("merge にはコレクションをそのまま渡せる", () => {
-    expect(row(a.query().merge(b, "keepExisting").get()).get(101)).toBe(3);
+    expect(row(Query.from(a).merge(b, "keepExisting").get()).get(101)).toBe(3);
   });
 
   it("intersection と difference は値の型が異なる相手を受け付ける", () => {
     const set = new SpatialIdSet([at(101), at(102)]);
-    expect(row(a.query().intersection(set).get())).toEqual(new Map([[101, 3]]));
-    expect(row(a.query().difference(set).get())).toEqual(new Map([[100, 7]]));
+    expect(row(Query.from(a).intersection(set).get())).toEqual(
+      new Map([[101, 3]]),
+    );
+    expect(row(Query.from(a).difference(set).get())).toEqual(
+      new Map([[100, 7]]),
+    );
     const names = new SpatialIdMap<string>([[at(100), "x"]]);
-    expect(row(a.query().difference(names).get())).toEqual(new Map([[101, 3]]));
+    expect(row(Query.from(a).difference(names).get())).toEqual(
+      new Map([[101, 3]]),
+    );
   });
 });
 
@@ -238,7 +244,7 @@ describe("Query の評価", () => {
   ]);
 
   it("同じ Query を何度でも評価し、分岐できる", () => {
-    const base = map.query().shiftX(20, 1);
+    const base = Query.from(map).shiftX(20, 1);
     expect(row(base.get())).toEqual(row(base.get()));
     expect([...row(base.shiftX(20, 1).get()).keys()]).toEqual([102, 103]);
     expect([...row(base.get()).keys()]).toEqual([101, 102]);
@@ -246,7 +252,7 @@ describe("Query の評価", () => {
 
   it("入力のコレクションは評価した時点の中身を使う", () => {
     const source = mapOf([[0, 1]]);
-    const query = source.query();
+    const query = Query.from(source);
     source.insert(at(1), 2);
     expect([...row(query.get()).keys()]).toEqual([0, 1]);
   });
@@ -255,35 +261,37 @@ describe("Query の評価", () => {
     const wide = new SpatialIdMap<number>([
       [RangeId.create(20, 0, [0, 3], 0), 1],
     ]);
-    expect(ids(wide.query().get(at(1)))).toEqual(["20/0/1/0"]);
-    expect(ids(wide.query().getOverlapping(at(1)))).toEqual(
-      ids(wide.query().get()),
+    expect(ids(Query.from(wide).get(at(1)))).toEqual(["20/0/1/0"]);
+    expect(ids(Query.from(wide).getOverlapping(at(1)))).toEqual(
+      ids(Query.from(wide).get()),
     );
-    expect(ids(wide.query().get([at(0), at(3)]))).toEqual([
+    expect(ids(Query.from(wide).get([at(0), at(3)]))).toEqual([
       "20/0/0/0",
       "20/0/3/0",
     ]);
   });
 
   it("toSet は値を捨てた集合を返す", () => {
-    expect(ids(map.query().toSet())).toEqual(ids(map.query().get()));
+    expect(ids(Query.from(map).toSet())).toEqual(ids(Query.from(map).get()));
   });
 
   it("SpatialIdSet の Query の値は undefined", () => {
-    const out = new SpatialIdSet([at(0)]).query().shiftX(20, 1).get();
+    const out = Query.from(new SpatialIdSet([at(0)]))
+      .shiftX(20, 1)
+      .get();
     expect(out.map(([id, v]) => [String(id), v])).toEqual([
       ["20/0/1/0", undefined],
     ]);
   });
 
   it("validate は不正なパラメーターで例外を投げる", () => {
-    expect(() => map.query().shiftX(31, 1).validate()).toThrow();
-    expect(() => map.query().shiftX(20, 1).validate()).not.toThrow();
+    expect(() => Query.from(map).shiftX(31, 1).validate()).toThrow();
+    expect(() => Query.from(map).shiftX(20, 1).validate()).not.toThrow();
   });
 
   it("数値の演算で、安全な整数でない値は TypeError を投げる", () => {
     const halves = mapOf([[0, 1.5]]);
-    expect(() => halves.query().falloffX(20, 2, "sum").get()).toThrow(
+    expect(() => Query.from(halves).falloffX(20, 2, "sum").get()).toThrow(
       TypeError,
     );
   });
@@ -297,8 +305,7 @@ describe("Query の評価", () => {
       [2, 3],
     ]);
     expect(() =>
-      many
-        .query()
+      Query.from(many)
         .mapValues((v) => {
           visited.push(v);
           if (v === 1) throw error;
@@ -317,8 +324,7 @@ describe("Query の評価", () => {
       [2, 3],
     ]);
     expect(() =>
-      mixed
-        .query()
+      Query.from(mixed)
         .mapValues((v) => {
           visited.push(v);
           return v;
@@ -337,8 +343,7 @@ describe("Query の評価", () => {
       [2, 3],
     ]);
     expect(() =>
-      many
-        .query()
+      Query.from(many)
         // @ts-expect-error オブジェクトは返せない
         .mapValues((v) => {
           visited.push(v);
@@ -350,8 +355,7 @@ describe("Query の評価", () => {
 
     visited.length = 0;
     expect(() =>
-      many
-        .query()
+      Query.from(many)
         // @ts-expect-error bigint は返せない
         .filterMapValues((v) => {
           visited.push(v);
@@ -368,12 +372,14 @@ describe("Query の評価", () => {
       [SingleId.create(20, 0, 0, 0), Number.MAX_SAFE_INTEGER],
       [SingleId.create(20, 0, 0, 1), 1],
     ]);
-    expect(() => parent.query().zoomOut(19, "sum").get()).toThrow(RangeError);
+    expect(() => Query.from(parent).zoomOut(19, "sum").get()).toThrow(
+      RangeError,
+    );
   });
 
   it("解放したコレクションの Query は評価で例外を投げる", () => {
     const source = mapOf([[0, 1]]);
-    const query = source.query();
+    const query = Query.from(source);
     source[Symbol.dispose]();
     expect(() => query.get()).toThrow();
   });
@@ -382,7 +388,7 @@ describe("Query の評価", () => {
 describe("Query の型", () => {
   it("値が数値でない Query には、数値の演算と規則を使えない", () => {
     // 評価しないので、型の検査だけを確かめる
-    const names = new SpatialIdMap<string>().query();
+    const names = Query.from(new SpatialIdMap<string>());
     // @ts-expect-error 数値の規則は数値の Query でだけ使える
     names.zoomOut(19, "sum");
     // @ts-expect-error 減衰は数値の Query でだけ使える
@@ -395,7 +401,7 @@ describe("Query の型", () => {
   it("SpatialIdMap と Query の値型はプリミティブに限られる", () => {
     // @ts-expect-error オブジェクト型は SpatialIdMap の値にできない
     () => new SpatialIdMap<{ a: number }>();
-    const names = new SpatialIdMap<string>().query();
+    const names = Query.from(new SpatialIdMap<string>());
     // @ts-expect-error mapValues でオブジェクトは返せない
     names.mapValues((s) => ({ s }));
     // @ts-expect-error filterMap で bigint は返せない

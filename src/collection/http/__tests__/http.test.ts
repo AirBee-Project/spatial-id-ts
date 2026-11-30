@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { RangeId } from "../../spatial-id/rangeId.js";
-import { SingleId } from "../../spatial-id/singleId.js";
-import { HttpSpatialIdMap } from "../httpSpatialIdMap.js";
-import { HttpSpatialIdSet } from "../httpSpatialIdSet.js";
+import { RangeId } from "../../../spatial-id/rangeId.js";
+import { SingleId } from "../../../spatial-id/singleId.js";
+import { SpatialIdMap as MemMap } from "../../mem/spatialIdMap.js";
+import { SpatialIdSet as MemSet } from "../../mem/spatialIdSet.js";
 import { SpatialIdMap } from "../spatialIdMap.js";
 import { SpatialIdSet } from "../spatialIdSet.js";
 
@@ -79,11 +79,11 @@ afterAll(() => {
   server.close();
 });
 
-describe("HttpSpatialIdMap", () => {
-  const mem = new SpatialIdMap(entries);
+describe("http の SpatialIdMap", () => {
+  const mem = new MemMap(entries);
 
   it("get と getOverlapping はメモリ上のマップと同じ結果を返す", async () => {
-    using map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    using map = await SpatialIdMap.open(url("u32"), "u32");
     for (const target of targets) {
       expect(singles(await map.get(target))).toEqual(singles(mem.get(target)));
       expect(singles(await map.getOverlapping(target))).toEqual(
@@ -93,7 +93,7 @@ describe("HttpSpatialIdMap", () => {
   });
 
   it("FlexId で返すメソッドは RangeId で返すメソッドと同じ場所を返す", async () => {
-    using map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    using map = await SpatialIdMap.open(url("u32"), "u32");
     const target = targets[0] as RangeId;
     const flex = await map.getFlexIds(target);
     expect(singles(flex.map(([id, v]) => [id.toRangeId(), v]))).toEqual(
@@ -102,7 +102,7 @@ describe("HttpSpatialIdMap", () => {
   });
 
   it("全体を読むメソッドはメモリ上のマップと同じ結果を返す", async () => {
-    using map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    using map = await SpatialIdMap.open(url("u32"), "u32");
     expect(singles(await map.reconstructedTimeRanges())).toEqual(
       singles(mem.reconstructedTimeRanges()),
     );
@@ -119,7 +119,7 @@ describe("HttpSpatialIdMap", () => {
   });
 
   it("文字列の値を読める", async () => {
-    using map = await HttpSpatialIdMap.open(url("string"), "string");
+    using map = await SpatialIdMap.open(url("string"), "string");
     const expected = singles(mem.get(targets[0] as RangeId)).map(
       ([id, v]): [string, string] => [id, `v${v % 3}`],
     );
@@ -127,7 +127,7 @@ describe("HttpSpatialIdMap", () => {
   });
 
   it("safe integer を超える値を読むと RangeError で失敗する", async () => {
-    using map = await HttpSpatialIdMap.open(url("i64"), "i64");
+    using map = await SpatialIdMap.open(url("i64"), "i64");
     expect(singles(await map.get(targets[0] as RangeId))).toEqual(
       singles(mem.get(targets[0] as RangeId)),
     );
@@ -137,22 +137,22 @@ describe("HttpSpatialIdMap", () => {
   });
 
   it("値の型名が異なると開けない", async () => {
-    await expect(HttpSpatialIdMap.open(url("u32"), "i32")).rejects.toThrow();
-    await expect(HttpSpatialIdSet.open(url("u32"))).rejects.toThrow();
+    await expect(SpatialIdMap.open(url("u32"), "i32")).rejects.toThrow();
+    await expect(SpatialIdSet.open(url("u32"))).rejects.toThrow();
   });
 
   it("未知の値の型名は TypeError で失敗する", async () => {
-    await expect(
-      HttpSpatialIdMap.open(url("u32"), "f64" as "u32"),
-    ).rejects.toThrow(TypeError);
+    await expect(SpatialIdMap.open(url("u32"), "f64" as "u32")).rejects.toThrow(
+      TypeError,
+    );
   });
 
   it("ファイルがないと開けない", async () => {
-    await expect(HttpSpatialIdMap.open(url("none"), "u32")).rejects.toThrow();
+    await expect(SpatialIdMap.open(url("none"), "u32")).rejects.toThrow();
   });
 
   it("開いたあとにファイルが置き換わると、読み出しが失敗する", async () => {
-    using map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    using map = await SpatialIdMap.open(url("u32"), "u32");
     etag = '"2"';
     try {
       await expect(map.get(targets[0] as RangeId)).rejects.toThrow();
@@ -162,17 +162,17 @@ describe("HttpSpatialIdMap", () => {
   });
 
   it("解放したあとに呼ぶと例外を投げる", async () => {
-    const map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    const map = await SpatialIdMap.open(url("u32"), "u32");
     map[Symbol.dispose]();
     expect(() => map.isEmpty()).toThrow();
   });
 });
 
-describe("HttpSpatialIdSet", () => {
-  const mem = new SpatialIdSet(entries.map(([id]) => id));
+describe("http の SpatialIdSet", () => {
+  const mem = new MemSet(entries.map(([id]) => id));
 
   it("メモリ上の集合と同じ結果を返す", async () => {
-    using set = await HttpSpatialIdSet.open(url("set"));
+    using set = await SpatialIdSet.open(url("set"));
     for (const target of targets) {
       expect(ids(await set.get(target))).toEqual(ids(mem.get(target)));
       expect(ids(await set.getOverlapping(target))).toEqual(

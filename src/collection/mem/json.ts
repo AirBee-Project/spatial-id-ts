@@ -1,6 +1,6 @@
-import { RangeId } from "../spatial-id/rangeId.js";
-import { ZoomLevel } from "../spatial-id/zoomLevel.js";
-import { Interval } from "../time/interval.js";
+import { RangeId } from "../../spatial-id/rangeId.js";
+import { ZoomLevel } from "../../spatial-id/zoomLevel.js";
+import { Interval } from "../../time/interval.js";
 import type { SpatialIdValue } from "./spatialIdMap.js";
 
 const SCHEMA_URL = "https://airbee-project.github.io/schemas/json/v1.0.json";

@@ -11,14 +11,17 @@
 | `@airbee-project/spatial-id/spatial-id` | `SingleId`、`RangeId`、`FlexId`、`ZoomLevel`、`SpatialIdError` |
 | `@airbee-project/spatial-id/time` | `Interval`、`AllowedIntervals`、`TZoomLevel` |
 | `@airbee-project/spatial-id/geometry` | `Coordinate`、`GeometryError` |
-| `@airbee-project/spatial-id/collection` | `SpatialIdSet`、`SpatialIdMap`、`Query`、`HttpSpatialIdSet`、`HttpSpatialIdMap`、`enableParallel` |
+| `@airbee-project/spatial-id/collection` | `enableParallel` |
+| `@airbee-project/spatial-id/collection/mem` | `SpatialIdSet`、`SpatialIdMap`（メモリに持つ） |
+| `@airbee-project/spatial-id/collection/http` | `SpatialIdSet`、`SpatialIdMap`（HTTP で読む） |
+| `@airbee-project/spatial-id/query` | `Query` |
 
 `spatial-id`、`time`、`geometry` は、Wasm を読み込みません。
 
 ## 集合とマップ
 
 ```ts
-import { SpatialIdMap, SpatialIdSet } from "@airbee-project/spatial-id/collection";
+import { SpatialIdMap, SpatialIdSet } from "@airbee-project/spatial-id/collection/mem";
 import { RangeId, SingleId } from "@airbee-project/spatial-id/spatial-id";
 
 // 重なる ID を挿入しても、同じ場所を二重には持たない。
@@ -39,30 +42,32 @@ const text = JSON.stringify(map);
 const restored = SpatialIdMap.fromJSON<number>(JSON.parse(text));
 ```
 
-`query()` で、集合やマップを入力にした `Query` を作れます。演算をつなげて組み立て、`get` や `toMap` を呼んだときに評価します。
+`Query.from` で、集合やマップを入力にした `Query` を作れます。演算をつなげて組み立て、`get` や `toMap` を呼んだときに評価します。
 
 ```ts
+import { Query } from "@airbee-project/spatial-id/query";
+
 // 値を X 方向へ減衰させながら広げ、重なりは大きい方を採る。さらに別のマップと足し合わせる。
-const risk = map.query().falloffX(20, 5, "max").merge(other, "sum").toMap();
+const risk = Query.from(map).falloffX(20, 5, "max").merge(other, "sum").toMap();
 ```
 
 数値の演算（`falloffX`、`filterIn` など）と数値の規則（`sum`、`average` など）は、値が安全な整数のマップでだけ使えます。
 
 ## HTTP で読む
 
-spatial-id-rs の disk 形式で書いたファイルは、`HttpSpatialIdMap` と `HttpSpatialIdSet` で HTTP の Range リクエストを使って読めます。読み出しは必要なページだけを取得し、Promise で返します。`HttpSpatialIdMap` を開くときは、ファイルに記録した値の型名（`u8`〜`u64`、`i8`〜`i64`、`bool`、`string`）を渡します。
+spatial-id-rs の disk 形式で書いたファイルは、`collection/http` の `SpatialIdMap` と `SpatialIdSet` で HTTP の Range リクエストを使って読めます。読み出しは必要なページだけを取得し、Promise で返します。`SpatialIdMap` を開くときは、ファイルに記録した値の型名（`u8`〜`u64`、`i8`〜`i64`、`bool`、`string`）を渡します。
 
 ```ts
-import { HttpSpatialIdMap } from "@airbee-project/spatial-id/collection";
+import { SpatialIdMap } from "@airbee-project/spatial-id/collection/http";
 import { SingleId } from "@airbee-project/spatial-id/spatial-id";
 
-using map = await HttpSpatialIdMap.open("https://example.com/risk.sid", "u32");
+using map = await SpatialIdMap.open("https://example.com/risk.sid", "u32");
 const found = await map.get(SingleId.create(20, 0, 931000, 412000));
 ```
 
 ファイルを配信するサーバーは、Range リクエストに `206 Partial Content` で応える必要があります。別のオリジンから読むときは CORS の許可も必要です。開いたあとのファイルの置き換えに気づくには、`Access-Control-Expose-Headers: ETag` で ETag を公開し、`If-Match` ヘッダーを付けたプリフライトを許可します。ETag を公開しなくても読めますが、置き換えたファイルを古いページと混ぜて読むことがあります。
 
-[spatial-id-rs](https://github.com/AirBee-Project/spatial-id-rs) を Wasm にしたもので、Node、Bun、Deno、ブラウザで動きます。Cloudflare Workers では動きません。Wasm は最初にコンストラクターを呼んだときに同期で読み込むので、初期化を待つ必要はありません。コレクションを使う前に `await enableParallel()` を呼ぶと、マルチコア用の Wasm に切り替えられます。
+[spatial-id-rs](https://github.com/AirBee-Project/spatial-id-rs) を Wasm にしたもので、Node、Bun、Deno、ブラウザで動きます。Cloudflare Workers では動きません。Wasm は最初にコレクションや `Query` を使ったときに同期で読み込むので、初期化を待つ必要はありません。コレクションを使う前に `collection` の `await enableParallel()` を呼ぶと、マルチコア用の Wasm に切り替えられます。
 
 中身は Wasm のメモリに置き、GC で回収されたときに解放するので、後始末は要りません。大きな集合を作っては捨てることを繰り返すときは、`using` で宣言すると、スコープを抜けた時点で解放できます。
 
@@ -91,8 +96,8 @@ bun run generate
 
 ### テスト用の disk 形式のファイル
 
-`src/collection/__tests__/fixtures` のファイルは `wasm/fixture` が書き出したものです。中身を変えるときは、`wasm/fixture/src/main.rs` と `src/collection/__tests__/http.test.ts` の `entries` をそろえてから、次のコマンドで書き出し直します。
+`src/collection/http/__tests__/fixtures` のファイルは `wasm/fixture` が書き出したものです。中身を変えるときは、`wasm/fixture/src/main.rs` と `src/collection/http/__tests__/http.test.ts` の `entries` をそろえてから、次のコマンドで書き出し直します。
 
 ```bash
-cargo run --manifest-path wasm/fixture/Cargo.toml -- src/collection/__tests__/fixtures
+cargo run --manifest-path wasm/fixture/Cargo.toml -- src/collection/http/__tests__/fixtures
 ```

@@ -1,15 +1,8 @@
-import type { FlexId } from "../spatial-id/flexId.js";
-import type { RangeId } from "../spatial-id/rangeId.js";
-import type { SingleId } from "../spatial-id/singleId.js";
-import type { SpatialId } from "../spatial-id/spatialId.js";
-import { AllowedIntervals } from "../time/allowedIntervals.js";
-import {
-  decodeJsonMap,
-  encodeJsonDocument,
-  encodeJsonEntry,
-  type SpatialIdJson,
-} from "./json.js";
-import { Query } from "./query.js";
+import type { FlexId } from "../../spatial-id/flexId.js";
+import type { RangeId } from "../../spatial-id/rangeId.js";
+import type { SingleId } from "../../spatial-id/singleId.js";
+import type { SpatialId } from "../../spatial-id/spatialId.js";
+import { AllowedIntervals } from "../../time/allowedIntervals.js";
 import {
   decodeEntries,
   decodeFlexIds,
@@ -20,10 +13,16 @@ import {
   type RawMap,
   RawOwner,
   wasm,
-} from "./raw.js";
+} from "../raw.js";
+import {
+  decodeJsonMap,
+  encodeJsonDocument,
+  encodeJsonEntry,
+  type SpatialIdJson,
+} from "./json.js";
 
 /**
- * {@link SpatialIdMap} と {@link Query} の値として持てるプリミティブ型。
+ * {@link SpatialIdMap} と {@link query!Query} の値として持てるプリミティブ型。
  */
 export type SpatialIdValue = number | string | boolean | null | undefined;
 
@@ -257,15 +256,6 @@ export class SpatialIdMap<V extends SpatialIdValue = SpatialIdValue>
       },
     );
     return encodeJsonDocument({ name: "", value, ids });
-  }
-
-  /**
-   * このコレクションを入力にした {@link Query} を作る。
-   *
-   * 評価は {@link Query.get} などを呼んだときに行い、その時点の中身を使う。
-   */
-  public query(): Query<V> {
-    return new Query((raw) => raw.pushMap(this.owner.raw));
   }
 
   /**

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { FlexId } from "../../spatial-id/flexId.js";
-import { RangeId } from "../../spatial-id/rangeId.js";
-import { SingleId } from "../../spatial-id/singleId.js";
-import { AllowedIntervals } from "../../time/allowedIntervals.js";
-import { Interval } from "../../time/interval.js";
+import { FlexId } from "../../../spatial-id/flexId.js";
+import { RangeId } from "../../../spatial-id/rangeId.js";
+import { SingleId } from "../../../spatial-id/singleId.js";
+import { AllowedIntervals } from "../../../time/allowedIntervals.js";
+import { Interval } from "../../../time/interval.js";
 import { SpatialIdMap, type SpatialIdValue } from "../spatialIdMap.js";
 
 const first = SingleId.create(4, 3, 2, 1);

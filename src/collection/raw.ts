@@ -261,7 +261,7 @@ async function initParallel(threads: number): Promise<boolean> {
 /**
  * Wasm の並列実行を有効にし、ワーカースレッドプールを準備する。
  *
- * 使う場合は、最初に {@link SpatialIdMap}・{@link SpatialIdSet}・{@link Query} を使う前に `await` する。
+ * 使う場合は、最初にコレクションや {@link query!Query} を使う前に `await` する。
  * 単一スレッド版がすでに読み込まれている状態で呼ぶと例外を投げる。
  * `SharedArrayBuffer` やワーカーが使えない環境では単一スレッド版のまま `false` を返す。
  * 2回目以降の呼び出しでは初回の結果をそのまま返す。

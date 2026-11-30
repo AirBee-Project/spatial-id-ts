@@ -1,8 +1,8 @@
-import type { FlexId } from "../spatial-id/flexId.js";
-import type { RangeId } from "../spatial-id/rangeId.js";
-import type { SingleId } from "../spatial-id/singleId.js";
-import type { SpatialId } from "../spatial-id/spatialId.js";
-import type { AllowedIntervals } from "../time/allowedIntervals.js";
+import type { FlexId } from "../../spatial-id/flexId.js";
+import type { RangeId } from "../../spatial-id/rangeId.js";
+import type { SingleId } from "../../spatial-id/singleId.js";
+import type { SpatialId } from "../../spatial-id/spatialId.js";
+import type { AllowedIntervals } from "../../time/allowedIntervals.js";
 import {
   decodeEntries,
   decodeFlexIds,
@@ -14,10 +14,10 @@ import {
   RawOwner,
   resolveUrl,
   wasm,
-} from "./raw.js";
+} from "../raw.js";
 
 /**
- * {@link HttpSpatialIdMap} で開くファイルに記録された値の型名。
+ * {@link SpatialIdMap} で開くファイルに記録された値の型名。
  *
  * 整数の型は `number` で読む。`u64` と `i64` も読めるが、`Number.MAX_SAFE_INTEGER` を超える値を読むと失敗する。
  */
@@ -47,11 +47,11 @@ type DiskValueOf<T extends DiskValueType> = T extends "bool"
 /**
  * disk 形式のファイルを HTTP の Range リクエストで読む、読み取り専用のマップ。
  *
- * {@link HttpSpatialIdMap.open} で開く。読み出しのメソッドは、必要なページだけを取得して Promise で返す。
+ * {@link SpatialIdMap.open} で開く。読み出しのメソッドは、必要なページだけを取得して Promise で返す。
  * 一度取得したページは解放するまで持ち、同じページを取得し直さない。
  *
  * ```ts
- * const map = await HttpSpatialIdMap.open("https://example.com/risk.sid", "u32");
+ * const map = await SpatialIdMap.open("https://example.com/risk.sid", "u32");
  * console.log(await map.get(SingleId.create(20, 0, 931000, 412000)));
  * ```
  *
@@ -62,7 +62,7 @@ type DiskValueOf<T extends DiskValueType> = T extends "bool"
  *   `Access-Control-Expose-Headers: ETag` で ETag を公開し、`If-Match` ヘッダーを付けたプリフライトを許可する。
  *   ETag を公開しなくても読めるが、置き換えたファイルを古いページと混ぜて読むことがある。
  */
-export class HttpSpatialIdMap<V extends number | string | boolean = number>
+export class SpatialIdMap<V extends number | string | boolean = number>
   implements Disposable
 {
   private owner: RawOwner<RawHttpMap>;
@@ -82,9 +82,9 @@ export class HttpSpatialIdMap<V extends number | string | boolean = number>
   public static async open<T extends DiskValueType>(
     url: string | URL,
     valueType: T,
-  ): Promise<HttpSpatialIdMap<DiskValueOf<T>>> {
+  ): Promise<SpatialIdMap<DiskValueOf<T>>> {
     const raw = await wasm().HttpSpatialIdMap.open(resolveUrl(url), valueType);
-    return new HttpSpatialIdMap(raw);
+    return new SpatialIdMap(raw);
   }
 
   /**
@@ -97,7 +97,7 @@ export class HttpSpatialIdMap<V extends number | string | boolean = number>
     return decodeEntries(await this.owner.raw.get(encodeId(id)), decodeIds);
   }
 
-  /** {@link HttpSpatialIdMap.get} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
+  /** {@link SpatialIdMap.get} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
   public async getFlexIds(id: SpatialId): Promise<[FlexId, V][]> {
     return decodeEntries(
       await this.owner.raw.getFlexIds(encodeId(id)),
@@ -105,7 +105,7 @@ export class HttpSpatialIdMap<V extends number | string | boolean = number>
     );
   }
 
-  /** {@link HttpSpatialIdMap.get} と異なり切り取らず、`id` と重なる ID をそのまま値と組にして返す。 */
+  /** {@link SpatialIdMap.get} と異なり切り取らず、`id` と重なる ID をそのまま値と組にして返す。 */
   public async getOverlapping(id: SpatialId): Promise<[RangeId, V][]> {
     return decodeEntries(
       await this.owner.raw.getOverlapping(encodeId(id)),
@@ -113,7 +113,7 @@ export class HttpSpatialIdMap<V extends number | string | boolean = number>
     );
   }
 
-  /** {@link HttpSpatialIdMap.getOverlapping} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
+  /** {@link SpatialIdMap.getOverlapping} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
   public async getOverlappingFlexIds(id: SpatialId): Promise<[FlexId, V][]> {
     return decodeEntries(
       await this.owner.raw.getOverlappingFlexIds(encodeId(id)),
@@ -124,7 +124,7 @@ export class HttpSpatialIdMap<V extends number | string | boolean = number>
   /**
    * 時間方向に隣り合う同じ値の ID をつなげた {@link RangeId} を、値と組にして返す。ファイル全体を読む。
    *
-   * `allowedIntervals` の扱いは {@link SpatialIdMap.reconstructedTimeRanges} と同じ。
+   * `allowedIntervals` の扱いは {@link collection/mem!SpatialIdMap.reconstructedTimeRanges} と同じ。
    */
   public async reconstructedTimeRanges(
     allowedIntervals?: AllowedIntervals,
@@ -137,7 +137,7 @@ export class HttpSpatialIdMap<V extends number | string | boolean = number>
     );
   }
 
-  /** {@link HttpSpatialIdMap.reconstructedTimeRanges} を、マップ全体の最大ズームレベルにそろえた {@link SingleId} に展開して返す。 */
+  /** {@link SpatialIdMap.reconstructedTimeRanges} を、マップ全体の最大ズームレベルにそろえた {@link SingleId} に展開して返す。 */
   public async flatSingleIds(
     allowedIntervals?: AllowedIntervals,
   ): Promise<[SingleId, V][]> {

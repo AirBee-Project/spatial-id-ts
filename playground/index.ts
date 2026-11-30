@@ -1,11 +1,9 @@
 /// <reference types="node" />
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import {
-  enableParallel,
-  type Query,
-  SpatialIdMap,
-} from "@airbee-project/spatial-id/collection";
+import { enableParallel } from "@airbee-project/spatial-id/collection";
+import { SpatialIdMap } from "@airbee-project/spatial-id/collection/mem";
+import { Query } from "@airbee-project/spatial-id/query";
 
 const SAMPLE_DIR = new URL("./sample/riskmap/", import.meta.url);
 const OUT_DIR = new URL("./out/", import.meta.url);
@@ -35,8 +33,7 @@ function loadRiskMap(fileName: string): SpatialIdMap<number> {
 }
 
 function spreadRisk(map: SpatialIdMap<number>): Query<number> {
-  return map
-    .query()
+  return Query.from(map)
     .extrudeF(25, 0, 50, "max")
     .falloffX(25, 10, "max", { pattern: "quadraticIn" })
     .falloffY(25, 10, "max", { pattern: "quadraticIn" });

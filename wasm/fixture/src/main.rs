@@ -1,6 +1,6 @@
 //! HttpSpatialIdMap と HttpSpatialIdSet のテストが読む disk 形式のファイルを、引数のディレクトリに書き出す。
 //!
-//! 中身は `src/collection/__tests__/http.test.ts` の `entries` と同じにする。
+//! 中身は `src/collection/http/__tests__/http.test.ts` の `entries` と同じにする。
 
 use spatial_id::collection::disk::{DiskValue, SpatialIdMap, SpatialIdSet};
 use spatial_id::{Error, RangeId, SingleId};

@@ -1,7 +1,8 @@
-import type { FlexId } from "../spatial-id/flexId.js";
-import type { RangeId } from "../spatial-id/rangeId.js";
-import type { SpatialId } from "../spatial-id/spatialId.js";
-import { SpatialIdBase } from "../spatial-id/spatialIdBase.js";
+import {
+  SpatialIdMap,
+  type SpatialIdValue,
+} from "../collection/mem/spatialIdMap.js";
+import { SpatialIdSet } from "../collection/mem/spatialIdSet.js";
 import {
   decodeEntries,
   decodeFlexIds,
@@ -9,9 +10,11 @@ import {
   encodeId,
   type RawQuery,
   wasm,
-} from "./raw.js";
-import { SpatialIdMap, type SpatialIdValue } from "./spatialIdMap.js";
-import { SpatialIdSet } from "./spatialIdSet.js";
+} from "../collection/raw.js";
+import type { FlexId } from "../spatial-id/flexId.js";
+import type { RangeId } from "../spatial-id/rangeId.js";
+import type { SpatialId } from "../spatial-id/spatialId.js";
+import { SpatialIdBase } from "../spatial-id/spatialIdBase.js";
 
 /**
  * 同じ場所に複数の値が重なったときに、1つにまとめる規則。
@@ -92,11 +95,6 @@ type Emit = (raw: RawQuery) => void;
  */
 type Source<V extends SpatialIdValue> = Query<V> | SpatialIdMap<V>;
 
-function emitOf(source: Source<SpatialIdValue> | SpatialIdSet): Emit {
-  // biome-ignore lint/complexity/useLiteralKeys: private は要素アクセスでしか読めない
-  return (source instanceof Query ? source : source.query())["emit"];
-}
-
 function encodeTargets(targets: Targets): Float64Array | undefined {
   if (targets === undefined) return undefined;
   // RangeId などの ID 自身も FlexId の Iterable なので、ID かどうかを先に見る
@@ -111,15 +109,14 @@ function encodeTargets(targets: Targets): Float64Array | undefined {
 /**
  * {@link SpatialIdSet} や {@link SpatialIdMap} を入力に、演算を組み合わせて変換するクエリ。
  *
- * {@link SpatialIdSet.query} か {@link SpatialIdMap.query} で作り、演算のメソッドをつなげて組み立てる。
+ * {@link Query.from} で作り、演算のメソッドをつなげて組み立てる。
  * 演算のメソッドは新しい {@link Query} を返し、元の {@link Query} は変わらない。
  * {@link Query.get} や {@link Query.toMap} を呼んだときに評価し、入力のコレクションはその時点の中身を使う。
  *
  * ```ts
- * const risk = obstacles
- *   .query()
+ * const risk = Query.from(obstacles)
  *   .falloffX(20, 5, "max")
- *   .merge(weather.query(), "sum")
+ *   .merge(weather, "sum")
  *   .toMap();
  * ```
  *
@@ -133,9 +130,41 @@ function encodeTargets(targets: Targets): Float64Array | undefined {
 export class Query<V extends SpatialIdValue = SpatialIdValue> {
   private readonly emit: Emit;
 
-  /** @internal */
-  constructor(emit: Emit) {
+  private constructor(emit: Emit) {
     this.emit = emit;
+  }
+
+  /**
+   * `source` を入力にした {@link Query} を作る。
+   *
+   * 評価は {@link Query.get} などを呼んだときに行い、その時点の中身を使う。
+   */
+  public static from<V extends SpatialIdValue>(
+    source: SpatialIdMap<V>,
+  ): Query<V>;
+  /** 値を持たない集合を入力にした {@link Query} を作る。値はすべて `undefined` になる。 */
+  public static from(source: SpatialIdSet): Query<undefined>;
+  public static from(
+    source: SpatialIdMap<SpatialIdValue> | SpatialIdSet,
+  ): Query<SpatialIdValue> {
+    return new Query(Query.input(source));
+  }
+
+  /** `source` を Wasm の Query に積む。解放済みかは評価するときに確かめるので、Wasm の値は積むときに読む。 */
+  private static input(
+    source: SpatialIdMap<SpatialIdValue> | SpatialIdSet,
+  ): Emit {
+    // 公開型に Wasm の値の型を出すと、dist にない Wasm の型定義を .d.ts が参照してしまうので、private のまま読む
+    if (source instanceof SpatialIdSet) {
+      // biome-ignore lint/complexity/useLiteralKeys: private は要素アクセスでしか読めない
+      return (raw) => raw.pushSet(source["owner"].raw);
+    }
+    // biome-ignore lint/complexity/useLiteralKeys: private は要素アクセスでしか読めない
+    return (raw) => raw.pushMap(source["owner"].raw);
+  }
+
+  private static emitOf(source: Source<SpatialIdValue> | SpatialIdSet): Emit {
+    return source instanceof Query ? source.emit : Query.input(source);
   }
 
   private chain<U extends SpatialIdValue>(
@@ -373,17 +402,17 @@ export class Query<V extends SpatialIdValue = SpatialIdValue> {
    * 値が数値でなければ、`policy` には `overwrite` か `keepExisting` だけを渡せる。
    */
   public merge(other: Source<V>, policy: PolicyFor<V>): Query<V> {
-    return this.binary(emitOf(other), (raw) => raw.merge(POLICY[policy]));
+    return this.binary(Query.emitOf(other), (raw) => raw.merge(POLICY[policy]));
   }
 
   /** `other` と重なる部分だけを、このクエリの値で残す。`other` の値の型は問わない。 */
   public intersection(other: Source<SpatialIdValue> | SpatialIdSet): Query<V> {
-    return this.binary(emitOf(other), (raw) => raw.binary(0));
+    return this.binary(Query.emitOf(other), (raw) => raw.binary(0));
   }
 
   /** `other` と重なる部分を取り除く。`other` の値の型は問わない。 */
   public difference(other: Source<SpatialIdValue> | SpatialIdSet): Query<V> {
-    return this.binary(emitOf(other), (raw) => raw.binary(1));
+    return this.binary(Query.emitOf(other), (raw) => raw.binary(1));
   }
 
   /** Wasm の Query を作って演算を積む。積む途中で失敗したら、作った Query を解放してから投げる。 */

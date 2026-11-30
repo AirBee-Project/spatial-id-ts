@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SpatialIdError } from "../../spatial-id/error.js";
-import { RangeId } from "../../spatial-id/rangeId.js";
-import { SingleId } from "../../spatial-id/singleId.js";
-import { Interval } from "../../time/interval.js";
+import { SpatialIdError } from "../../../spatial-id/error.js";
+import { RangeId } from "../../../spatial-id/rangeId.js";
+import { SingleId } from "../../../spatial-id/singleId.js";
+import { Interval } from "../../../time/interval.js";
 import { SpatialIdMap } from "../spatialIdMap.js";
 import { SpatialIdSet } from "../spatialIdSet.js";
 
