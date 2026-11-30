@@ -1,6 +1,6 @@
 // 依存する Rust crate の main の最新を取り直し、Wasm（単一スレッド版・並列版）の生成コードを作る。
-// 引数で対象を絞れる（例: `bun run generate spatial-id`）。
-// `--no-update` で `cargo update` を省略、`--patch <path>` でローカルの `spatial-id-rs` を使う。
+// `build.ts` から呼ぶので、直接は実行しない。
+// `--update` で `cargo update` を実行して `main` の最新に更新し、`--patch <path>` でローカルの `spatial-id-rs` を使う。
 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -172,9 +172,9 @@ function commitOf(crateDir: string, repository: string): string | undefined {
   )?.[1];
 }
 
-function generateSpatialId(noUpdate: boolean, patchConfig: string[]): void {
+function generateSpatialId(update: boolean, patchConfig: string[]): void {
   const crateDir = join(root, "wasm", "spatial-id");
-  if (!noUpdate && patchConfig.length === 0) {
+  if (update && patchConfig.length === 0) {
     run(["cargo", "update", "-p", "spatial-id"], crateDir);
   }
   const packages = metadata(crateDir, patchConfig);
@@ -213,14 +213,14 @@ function generateSpatialId(noUpdate: boolean, patchConfig: string[]): void {
 }
 
 const args = process.argv.slice(2);
-let noUpdate = false;
+let update = false;
 let patchPath: string | undefined;
 const selected: string[] = [];
 
 for (let i = 0; i < args.length; i++) {
   const arg = args[i] as string;
-  if (arg === "--no-update") {
-    noUpdate = true;
+  if (arg === "--update") {
+    update = true;
   } else if (arg === "--patch") {
     patchPath = args[++i];
     if (!patchPath) throw new Error("--patch requires a path");
@@ -239,7 +239,7 @@ const patchConfig = patchPath
   : [];
 
 const generators: Record<string, () => void> = {
-  "spatial-id": () => generateSpatialId(noUpdate, patchConfig),
+  "spatial-id": () => generateSpatialId(update, patchConfig),
 };
 for (const name of selected) {
   if (!Object.hasOwn(generators, name)) {
