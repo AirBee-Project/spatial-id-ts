@@ -322,6 +322,30 @@ export class Query {
         }
     }
     /**
+     * [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。FlexId では返せない。
+     *
+     * `signal` が中断されると、`signal.reason` で reject する。
+     * @param {Float64Array | number[] | null | undefined} targets
+     * @param {boolean} overlapping
+     * @param {AbortSignal | null} [signal]
+     * @returns {[Float64Array, unknown[]]}
+     */
+    getAsync(targets, overlapping, signal) {
+        const val2 = +overlapping;
+        let ptr, ptr0, len0;
+        try {
+            ptr = this.__destroy_into_raw();
+            ptr0 = isLikeNone(targets) ? 0 : passArrayF64ToWasm0(targets, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            if (ptr) wasm.__wbg_query_free(ptr, 1);
+            throw e;
+        }
+        const ret = wasm.query_getAsync(ptr, ptr0, len0, val2, isLikeNone(signal) ? 0 : addToExternrefTable0(signal));
+        return ret;
+    }
+    /**
      * `targets` の中にある部分を `[ID の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
      *
      * `overlapping` のとき `targets` で切り取らず、`flex` のとき ID を FlexId の数値列で返す。
@@ -366,6 +390,20 @@ export class Query {
         return this;
     }
     /**
+     * @param {HttpSpatialIdMap} map
+     */
+    pushHttpMap(map) {
+        _assertClass(map, HttpSpatialIdMap);
+        wasm.query_pushHttpMap(this.__wbg_ptr, map.__wbg_ptr);
+    }
+    /**
+     * @param {HttpSpatialIdSet} set
+     */
+    pushHttpSet(set) {
+        _assertClass(set, HttpSpatialIdSet);
+        wasm.query_pushHttpSet(this.__wbg_ptr, set.__wbg_ptr);
+    }
+    /**
      * @param {SpatialIdMap} map
      */
     pushMap(map) {
@@ -392,6 +430,15 @@ export class Query {
         }
     }
     /**
+     * @param {AbortSignal | null} [signal]
+     * @returns {Promise<SpatialIdMap>}
+     */
+    toMapAsync(signal) {
+        const ptr = this.__destroy_into_raw();
+        const ret = wasm.query_toMapAsync(ptr, isLikeNone(signal) ? 0 : addToExternrefTable0(signal));
+        return ret;
+    }
+    /**
      * @returns {SpatialIdMap}
      */
     toMap() {
@@ -401,6 +448,15 @@ export class Query {
             throw takeFromExternrefTable0(ret[1]);
         }
         return SpatialIdMap.__wrap(ret[0]);
+    }
+    /**
+     * @param {AbortSignal | null} [signal]
+     * @returns {Promise<SpatialIdSet>}
+     */
+    toSetAsync(signal) {
+        const ptr = this.__destroy_into_raw();
+        const ret = wasm.query_toSetAsync(ptr, isLikeNone(signal) ? 0 : addToExternrefTable0(signal));
+        return ret;
     }
     /**
      * @returns {SpatialIdSet}
@@ -1051,6 +1107,13 @@ function __wbg_get_imports() {
         __wbg_abort_f8d1589eb0c65ee2: function(arg0) {
             arg0.abort();
         },
+        __wbg_aborted_31456edf1be00084: function(arg0) {
+            const ret = arg0.aborted;
+            return ret;
+        },
+        __wbg_addEventListener_847fd86b8c33ec43: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            arg0.addEventListener(getStringFromWasm0(arg1, arg2), arg3);
+        }, arguments); },
         __wbg_append_ba9a4dc30a0323fd: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4) {
             arg0.append(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
         }, arguments); },
@@ -1204,6 +1267,13 @@ function __wbg_get_imports() {
         __wbg_queueMicrotask_4a1a4d8dd332373b: function(arg0) {
             queueMicrotask(arg0);
         },
+        __wbg_reason_ebc3432467af6eae: function(arg0) {
+            const ret = arg0.reason;
+            return ret;
+        },
+        __wbg_removeEventListener_4e20bd5fac3de092: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            arg0.removeEventListener(getStringFromWasm0(arg1, arg2), arg3);
+        }, arguments); },
         __wbg_resolve_dbf78ab4942478b0: function(arg0) {
             const ret = Promise.resolve(arg0);
             return ret;
@@ -1241,6 +1311,14 @@ function __wbg_get_imports() {
         },
         __wbg_signal_fac908876f45725d: function(arg0) {
             const ret = arg0.signal;
+            return ret;
+        },
+        __wbg_spatialidmap_new: function(arg0) {
+            const ret = SpatialIdMap.__wrap(arg0);
+            return ret;
+        },
+        __wbg_spatialidset_new: function(arg0) {
+            const ret = SpatialIdSet.__wrap(arg0);
             return ret;
         },
         __wbg_static_accessor_GLOBAL_THIS_003ee833af9699fc: function() {
@@ -1283,12 +1361,12 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 33, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 35, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_685607b3902ce787___convert__closures_____invoke___wasm_bindgen_685607b3902ce787___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_685607b3902ce787___JsError___true_);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 78, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 22, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_685607b3902ce787___convert__closures_____invoke_______true_);
             return ret;
         },

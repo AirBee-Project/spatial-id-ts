@@ -3,10 +3,14 @@
 //! 読み出しはすべて Promise を返す。開いたコレクションは `Arc` で持ち、読み出し中の Promise と共有する。
 
 use crate::codec::{Encode, decode, decode_intervals, encode_entries, encode_ids, to_js_error};
-use crate::value::Value;
+use crate::query::Node;
+use crate::value::{Failure, Value};
 use futures_util::future::{FutureExt, LocalBoxFuture};
 use js_sys::{Array, Float64Array, Promise, RangeError, TypeError};
 use spatial_id::collection::{IdIter, http};
+use spatial_id::query::{
+    CancellationToken, Query as Inner, QueryStream, ReadAsync, SafeValue, Source,
+};
 use spatial_id::time::AllowedIntervals;
 use spatial_id::{FlexId, RangeId};
 use std::sync::Arc;
@@ -14,8 +18,11 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::future_to_promise;
 
 /// ファイルに記録できる値のうち、JS のプリミティブで表せる型。
-trait Primitive: http::DiskValue + Sized + 'static {
+trait Primitive: http::DiskValue + SafeValue + Sized + 'static {
     fn into_value(self) -> Result<Value, JsValue>;
+
+    /// 値を JS の Query の値の型に直す。整数は数値の演算に使えるよう `i64` で持つ。
+    fn into_node(query: Inner<Self, ReadAsync>, failure: &Failure) -> Node<ReadAsync>;
 
     /// `[ID の数値列, 値の配列]` を返す。
     fn encode_entries(
@@ -38,6 +45,15 @@ macro_rules! integer_primitive {
                 }
                 Ok(Value::Number(n))
             }
+
+            fn into_node(query: Inner<Self, ReadAsync>, failure: &Failure) -> Node<ReadAsync> {
+                let failure = failure.clone();
+                Node::Int(query.try_filter_map_values(move |v: $t| {
+                    i64::try_from(v).map(Some).map_err(|_| {
+                        failure.fail(RangeError::new("a query value exceeds the safe integer range").into())
+                    })
+                }))
+            }
         }
     )*};
 }
@@ -48,11 +64,35 @@ impl Primitive for bool {
     fn into_value(self) -> Result<Value, JsValue> {
         Ok(Value::Bool(self))
     }
+
+    fn into_node(query: Inner<Self, ReadAsync>, _: &Failure) -> Node<ReadAsync> {
+        Node::Js(query.map_values(Value::Bool))
+    }
 }
 
 impl Primitive for String {
     fn into_value(self) -> Result<Value, JsValue> {
         Ok(Value::String(Arc::from(self)))
+    }
+
+    fn into_node(query: Inner<Self, ReadAsync>, _: &Failure) -> Node<ReadAsync> {
+        Node::Js(query.map_values(|s| Value::String(Arc::from(s))))
+    }
+}
+
+/// 開いたコレクションを、JS 側のオブジェクトと共有したまま Query の入力にする。
+struct Shared<S>(Arc<S>);
+
+impl<S: Source> Source for Shared<S> {
+    type Value = S::Value;
+    type Mode = S::Mode;
+
+    fn read_async<'a>(
+        &'a self,
+        targets: &'a [RangeId],
+        token: &'a CancellationToken,
+    ) -> QueryStream<'a, S::Value> {
+        self.0.read_async(targets, token)
     }
 }
 
@@ -76,6 +116,8 @@ trait RemoteMap {
     fn fetch_count(self: Arc<Self>) -> LocalBoxFuture<'static, Result<usize, JsValue>>;
 
     fn is_empty(&self) -> bool;
+
+    fn node(self: Arc<Self>, failure: &Failure) -> Node<ReadAsync>;
 }
 
 impl<V: Primitive> RemoteMap for http::SpatialIdMap<V> {
@@ -128,6 +170,10 @@ impl<V: Primitive> RemoteMap for http::SpatialIdMap<V> {
     fn is_empty(&self) -> bool {
         http::SpatialIdMap::is_empty(self)
     }
+
+    fn node(self: Arc<Self>, failure: &Failure) -> Node<ReadAsync> {
+        V::into_node(Shared(self).query(), failure)
+    }
 }
 
 /// 値は開くときに指定した型で読み、JS のプリミティブで返す。
@@ -135,6 +181,10 @@ impl<V: Primitive> RemoteMap for http::SpatialIdMap<V> {
 pub struct HttpSpatialIdMap(Arc<dyn RemoteMap>);
 
 impl HttpSpatialIdMap {
+    pub(crate) fn node(&self, failure: &Failure) -> Node<ReadAsync> {
+        self.0.clone().node(failure)
+    }
+
     fn fetch(&self, id: &[f64], overlapping: bool, flex: bool) -> Result<Promise, JsError> {
         let entries = self.0.clone().fetch(decode(id)?, overlapping, flex);
         Ok(future_to_promise(entries.map(|r| r.map(JsValue::from))))
@@ -241,6 +291,10 @@ impl HttpSpatialIdMap {
 pub struct HttpSpatialIdSet(Arc<http::SpatialIdSet>);
 
 impl HttpSpatialIdSet {
+    pub(crate) fn query(&self) -> Inner<(), ReadAsync> {
+        Shared(self.0.clone()).query()
+    }
+
     fn encode(found: IdIter<impl Iterator<Item = FlexId>>, flex: bool) -> Float64Array {
         let ids = if flex {
             encode_ids(found.flex_ids())

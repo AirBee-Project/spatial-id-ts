@@ -58,6 +58,12 @@ export class Query {
      */
     filterNumbers(kind: number, start?: number | null, end?: number | null): void;
     /**
+     * [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。FlexId では返せない。
+     *
+     * `signal` が中断されると、`signal.reason` で reject する。
+     */
+    getAsync(targets: Float64Array | number[] | null | undefined, overlapping: boolean, signal?: AbortSignal | null): Promise<[Float64Array, unknown[]]>;
+    /**
      * `targets` の中にある部分を `[ID の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
      *
      * `overlapping` のとき `targets` で切り取らず、`flex` のとき ID を FlexId の数値列で返す。
@@ -68,10 +74,14 @@ export class Query {
      */
     merge(policy: number): void;
     constructor();
+    pushHttpMap(map: HttpSpatialIdMap): void;
+    pushHttpSet(set: HttpSpatialIdSet): void;
     pushMap(map: SpatialIdMap): void;
     pushSet(set: SpatialIdSet): void;
     shift(z: number, f: number, x: number, y: number): void;
+    toMapAsync(signal?: AbortSignal | null): Promise<SpatialIdMap>;
     toMap(): SpatialIdMap;
+    toSetAsync(signal?: AbortSignal | null): Promise<SpatialIdSet>;
     toSet(): SpatialIdSet;
     /**
      * `kind` は 0 が filter、1 が map、2 が filterMap。filterMap は `undefined` を返した要素を取り除く。
@@ -188,13 +198,18 @@ export interface InitOutput {
     readonly query_falloff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly query_filterNumbers: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_get: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly query_getAsync: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly query_merge: (a: number, b: number) => [number, number];
     readonly query_new: () => number;
+    readonly query_pushHttpMap: (a: number, b: number) => void;
+    readonly query_pushHttpSet: (a: number, b: number) => void;
     readonly query_pushMap: (a: number, b: number) => void;
     readonly query_pushSet: (a: number, b: number) => void;
     readonly query_shift: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly query_toMap: (a: number) => [number, number, number];
+    readonly query_toMapAsync: (a: number, b: number) => any;
     readonly query_toSet: (a: number) => [number, number, number];
+    readonly query_toSetAsync: (a: number, b: number) => any;
     readonly query_transform: (a: number, b: number, c: number, d: any) => [number, number];
     readonly query_validate: (a: number) => [number, number];
     readonly query_zoomOut: (a: number, b: number, c: number) => [number, number];
