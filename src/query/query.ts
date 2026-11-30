@@ -426,27 +426,6 @@ export class Query<
     return this.falloff(AXIS.y, z, radius, policy, options);
   }
 
-  /** 値が `value` と等しい要素だけを残す。 */
-  public filterEq(this: Query<number, M>, value: number): Query<number, M> {
-    return this.chain((raw) => raw.filterNumbers(0, value));
-  }
-
-  /** 値が `[start, end)` に入る要素だけを残す。`start` か `end` を省くと、その側に端を設けない。 */
-  public filterIn(
-    this: Query<number, M>,
-    range: { start?: number; end?: number },
-  ): Query<number, M> {
-    return this.chain((raw) => raw.filterNumbers(1, range.start, range.end));
-  }
-
-  /** 値が `[start, end)` に入る要素を取り除く。`start` か `end` を省くと、その側に端を設けない。 */
-  public filterNotIn(
-    this: Query<number, M>,
-    range: { start?: number; end?: number },
-  ): Query<number, M> {
-    return this.chain((raw) => raw.filterNumbers(2, range.start, range.end));
-  }
-
   private transform<U extends SpatialIdValue>(
     kind: number,
     f: (id: FlexId, value: V) => unknown,

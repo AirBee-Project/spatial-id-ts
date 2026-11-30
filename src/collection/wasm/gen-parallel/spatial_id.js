@@ -259,19 +259,6 @@ export class Query {
         }
     }
     /**
-     * `kind` は 0 が `start` と等しい値、1 が `[start, end)` に入る値、2 が `[start, end)` の外の値を残す。
-     * 範囲の `start` と `end` を省くと、その側に端を設けない。
-     * @param {number} kind
-     * @param {number | null} [start]
-     * @param {number | null} [end]
-     */
-    filterNumbers(kind, start, end) {
-        const ret = wasm.query_filterNumbers(this.__wbg_ptr, kind, !isLikeNone(start), isLikeNone(start) ? 0 : start, !isLikeNone(end), isLikeNone(end) ? 0 : end);
-        if (ret[1]) {
-            throw takeFromExternrefTable0(ret[0]);
-        }
-    }
-    /**
      * [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。
      *
      * 非同期の評価は RangeId で返すので、同じ領域を表す FlexId に直して返す。

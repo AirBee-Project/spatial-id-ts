@@ -13,7 +13,6 @@ use crate::http::{HttpSpatialIdMap, HttpSpatialIdSet};
 use crate::map::SpatialIdMap;
 use crate::set::SpatialIdSet;
 use crate::value::{Failure, Local, Value};
-use core::ops::{Bound, RangeBounds};
 use futures_util::TryStreamExt;
 use js_sys::{Array, Float64Array, Function, RangeError, TypeError};
 use spatial_id::query::merge_policy::{
@@ -556,47 +555,6 @@ impl Query {
                 2 => q.falloff_y(z, radius, direction, pattern, p),
                 _ => return Err(JsError::new("unknown axis")),
             }))
-        });
-        self.stack.push(entry);
-        Ok(())
-    }
-
-    /// `kind` は 0 が `start` と等しい値、1 が `[start, end)` に入る値、2 が `[start, end)` の外の値を残す。
-    /// 範囲の `start` と `end` を省くと、その側に端を設けない。
-    #[wasm_bindgen(js_name = filterNumbers)]
-    pub fn filter_numbers(
-        &mut self,
-        kind: u8,
-        start: Option<f64>,
-        end: Option<f64>,
-    ) -> Result<(), JsError> {
-        let start_name = if kind == 0 { "value" } else { "start" };
-        let start = start.map(|v| integer::<i64>(v, start_name)).transpose()?;
-        let end = end.map(|v| integer::<i64>(v, "end")).transpose()?;
-        if let (Some(s), Some(e)) = (start, end)
-            && s > e
-        {
-            return Err(JsError::new(
-                "value range lower bound is greater than upper bound",
-            ));
-        }
-        let range = (
-            start.map_or(Bound::Unbounded, Bound::Included),
-            end.map_or(Bound::Unbounded, Bound::Excluded),
-        );
-        let entry = each_mode!(self.pop()?, n => {
-            let q = self.to_int(n);
-            Node::Int(match kind {
-                0 => {
-                    let target = start.ok_or_else(|| JsError::new("value is required"))?;
-                    q.filter_values(move |v| *v == target)
-                }
-                1 | 2 => {
-                    let inside = kind == 1;
-                    q.filter_values(move |v| range.contains(v) == inside)
-                }
-                _ => return Err(JsError::new("unknown filter")),
-            })
         });
         self.stack.push(entry);
         Ok(())

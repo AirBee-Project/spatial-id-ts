@@ -208,11 +208,11 @@ describe("http のコレクションを入力にした Query", () => {
     const remote = Query.from(map)
       .falloffX(10, 2, "max")
       .merge(other, "sum")
-      .filterIn({ start: 1000 });
+      .filterValues((v) => v >= 1000);
     const local = Query.from(mem)
       .falloffX(10, 2, "max")
       .merge(other, "sum")
-      .filterIn({ start: 1000 });
+      .filterValues((v) => v >= 1000);
     expect(singles(await remote.get())).toEqual(singles(local.get()));
   });
 
