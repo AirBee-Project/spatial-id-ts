@@ -26,13 +26,22 @@ import { RangeId, SingleId } from "@airbee-project/spatial-id/spatial-id";
 
 // 重なる ID を挿入しても、同じ場所を二重には持たない。
 const set = new SpatialIdSet([RangeId.create(4, 3, [2, 3], 1)]);
-set.get(SingleId.create(4, 3, 3, 1)); // 重なる部分を RangeId で返す
+set.get(SingleId.create(4, 3, 3, 1)); // 重なる部分を返す。回すと RangeId が出る
 
 // 場所ごとにプリミティブ値を持つ。値は === で比べる。
 using map = new SpatialIdMap<number>([[SingleId.create(4, 3, 2, 1), 10]]);
 for (const [id, value] of map) {
   console.log(id.toString(), value);
 }
+```
+
+取得するメソッド（`get`、`remove`、`getOverlapping`、`spatialFaceNeighbors`、`iter`）は、配列ではなく `SpatialIdIter` を返します。回すと `RangeId`（マップでは `RangeId` と値の組）が出ます。`flexIds()` で内部の `FlexId`、`singleIds()` で `SingleId` に切り替えられます。配列にするには `[...iter]` を使います。
+
+```ts
+const area = SingleId.create(4, 3, 3, 1);
+for (const id of set.get(area)) {} // RangeId
+for (const id of set.get(area).flexIds()) {} // FlexId
+for (const id of set.get(area).singleIds()) {} // SingleId
 ```
 
 `toJSON` と `fromJSON` で、[時空間データスキーマ](https://airbee-project.github.io/schemas/json/v1.0.json)の JSON と相互に変換できます。
@@ -53,7 +62,7 @@ const risk = Query.from(map).falloffX(20, 5, "max").merge(other, "sum").toMap();
 
 数値の演算（`falloffX`、`filterIn` など）と数値の規則（`sum`、`average` など）は、値が安全な整数のマップでだけ使えます。
 
-入力に HTTP のコレクション（下記）を含む `Query` は `Query<V, ReadAsync>` になり、`get` や `toMap` が Promise を返します。評価に要る範囲だけを取得し、取得したあとの演算はメモリ上のコレクションと同じく進みます。`get` などには `{ signal }` で `AbortSignal` を渡せます。`getFlexIds` と `getOverlappingFlexIds` は、メモリ上のコレクションだけを入力にした `Query<V, ReadSync>` でだけ使えます。
+入力に HTTP のコレクション（下記）を含む `Query` は `Query<V, ReadAsync>` になり、`get` や `toMap` が Promise を返します。評価に要る範囲だけを取得し、取得したあとの演算はメモリ上のコレクションと同じく進みます。`get` などには `{ signal }` で `AbortSignal` を渡せます。
 
 ## HTTP で読む
 
@@ -64,7 +73,7 @@ import { SpatialIdMap } from "@airbee-project/spatial-id/collection/http";
 import { SingleId } from "@airbee-project/spatial-id/spatial-id";
 
 using map = await SpatialIdMap.open("https://example.com/risk.sid", "u32");
-const found = await map.get(SingleId.create(20, 0, 931000, 412000));
+const found = [...(await map.get(SingleId.create(20, 0, 931000, 412000)))];
 ```
 
 ファイルを配信するサーバーは、Range リクエストに `206 Partial Content` で応える必要があります。別のオリジンから読むときは CORS の許可も必要です。開いたあとのファイルの置き換えに気づくには、`Access-Control-Expose-Headers: ETag` で ETag を公開し、`If-Match` ヘッダーを付けたプリフライトを許可します。ETag を公開しなくても読めますが、置き換えたファイルを古いページと混ぜて読むことがあります。

@@ -100,7 +100,7 @@ jobs:
       - name: Use collection (Wasm) across subpaths
         working-directory: consumer
         run: |
-          body='const id = SingleId.create(20, 0, 100, 200); const map = new SpatialIdMap([[id, 10]]); const out = Query.from(map).get(id).map(([r, v]) => `${r}=${v}`).join(","); if (out !== "20/0/100/200=10") throw new Error(out); console.log(out);'
+          body='const id = SingleId.create(20, 0, 100, 200); const map = new SpatialIdMap([[id, 10]]); const out = [...Query.from(map).get(id)].map(([r, v]) => `${r}=${v}`).join(","); if (out !== "20/0/100/200=10") throw new Error(out); console.log(out);'
           esm="import { SingleId } from \"@airbee-project/spatial-id/spatial-id\"; import { SpatialIdMap } from \"@airbee-project/spatial-id/collection/mem\"; import { Query } from \"@airbee-project/spatial-id/query\"; $body"
           cjs="const { SingleId } = require(\"@airbee-project/spatial-id/spatial-id\"); const { SpatialIdMap } = require(\"@airbee-project/spatial-id/collection/mem\"); const { Query } = require(\"@airbee-project/spatial-id/query\"); $body"
           case "${{ matrix.runtime }}" in

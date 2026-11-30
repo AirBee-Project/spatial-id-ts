@@ -3,6 +3,7 @@
  *
  * コレクションは保存先ごとにモジュールを分けている。
  *
+ * - {@link SpatialIdIter}: コレクションの各メソッドが返すイテレーター
  * - {@link collection/mem!}: メモリに持つ集合とマップ
  * - {@link collection/http!}: disk 形式のファイルを HTTP の Range リクエストで読む、読み取り専用の集合とマップ
  *
@@ -13,4 +14,5 @@
  * @module
  */
 
+export { type RangeOf, type SingleOf, SpatialIdIter } from "./iter.js";
 export { enableParallel } from "./raw.js";

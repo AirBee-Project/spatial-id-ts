@@ -8,7 +8,7 @@
  *
  * ```ts
  * const map = await SpatialIdMap.open("https://example.com/risk.sid", "u32");
- * console.log(await map.get(SingleId.create(20, 0, 931000, 412000)));
+ * console.log([...(await map.get(SingleId.create(20, 0, 931000, 412000)))]);
  * ```
  *
  * @disableGroups

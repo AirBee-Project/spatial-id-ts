@@ -46,32 +46,6 @@ export class HttpSpatialIdMap {
      * @param {Float64Array | number[]} id
      * @returns {Promise<[Float64Array, unknown[]]>}
      */
-    getFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.httpspatialidmap_getFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Promise<[Float64Array, unknown[]]>}
-     */
-    getOverlappingFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.httpspatialidmap_getOverlappingFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Promise<[Float64Array, unknown[]]>}
-     */
     getOverlapping(id) {
         const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
@@ -170,32 +144,6 @@ export class HttpSpatialIdSet {
         var ptr0 = isLikeNone(allowed_intervals) ? 0 : passArrayF64ToWasm0(allowed_intervals, wasm.__wbindgen_malloc);
         var len0 = WASM_VECTOR_LEN;
         const ret = wasm.httpspatialidset_flatSingleIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Promise<Float64Array>}
-     */
-    getFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.httpspatialidset_getFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Promise<Float64Array>}
-     */
-    getOverlappingFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.httpspatialidset_getOverlappingFlexIds(this.__wbg_ptr, ptr0, len0);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -324,7 +272,9 @@ export class Query {
         }
     }
     /**
-     * [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。FlexId では返せない。
+     * [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。
+     *
+     * 非同期の評価は RangeId で返すので、同じ領域を表す FlexId に直して返す。
      *
      * `signal` が中断されると、`signal.reason` で reject する。
      * @param {Float64Array | number[] | null | undefined} targets
@@ -348,17 +298,15 @@ export class Query {
         return ret;
     }
     /**
-     * `targets` の中にある部分を `[ID の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
+     * `targets` の中にある部分を `[FlexId の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
      *
-     * `overlapping` のとき `targets` で切り取らず、`flex` のとき ID を FlexId の数値列で返す。
+     * `overlapping` のとき `targets` で切り取らない。
      * @param {Float64Array | number[] | null | undefined} targets
      * @param {boolean} overlapping
-     * @param {boolean} flex
      * @returns {[Float64Array, unknown[]]}
      */
-    get(targets, overlapping, flex) {
+    get(targets, overlapping) {
         const val2 = +overlapping;
-        const val3 = +flex;
         let ptr, ptr0, len0;
         try {
             ptr = this.__destroy_into_raw();
@@ -369,7 +317,7 @@ export class Query {
             if (ptr) wasm.__wbg_query_free(ptr, 1);
             throw e;
         }
-        const ret = wasm.query_get(ptr, ptr0, len0, val2, val3);
+        const ret = wasm.query_get(ptr, ptr0, len0, val2);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -566,39 +514,6 @@ export class SpatialIdMap {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
-     * @returns {[Float64Array, unknown[]]}
-     */
-    flexEntries() {
-        const ret = wasm.spatialidmap_flexEntries(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {[Float64Array, unknown[]]}
-     */
-    getFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidmap_getFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {[Float64Array, unknown[]]}
-     */
-    getOverlappingFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidmap_getOverlappingFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
      * @param {Float64Array | number[]} id
      * @returns {[Float64Array, unknown[]]}
      */
@@ -612,6 +527,7 @@ export class SpatialIdMap {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * 取得系は `[FlexId の数値列, 値の配列]` を返す。`RangeId` と `SingleId` への変換は TS 側で行う。
      * @param {Float64Array | number[]} id
      * @returns {[Float64Array, unknown[]]}
      */
@@ -675,32 +591,6 @@ export class SpatialIdMap {
      * @param {Float64Array | number[]} id
      * @returns {[Float64Array, unknown[]]}
      */
-    removeFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidmap_removeFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {[Float64Array, unknown[]]}
-     */
-    removeOverlappingFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidmap_removeOverlappingFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {[Float64Array, unknown[]]}
-     */
     removeOverlapping(id) {
         const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
@@ -718,19 +608,6 @@ export class SpatialIdMap {
         const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.spatialidmap_remove(this.__wbg_ptr, ptr0, len0);
-        if (ret[2]) {
-            throw takeFromExternrefTable0(ret[1]);
-        }
-        return takeFromExternrefTable0(ret[0]);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {[Float64Array, unknown[]]}
-     */
-    spatialFaceNeighborsFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidmap_spatialFaceNeighborsFlexIds(this.__wbg_ptr, ptr0, len0);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -813,15 +690,6 @@ export class SpatialIdSet {
         return v2;
     }
     /**
-     * @returns {Float64Array}
-     */
-    flexIds() {
-        const ret = wasm.spatialidset_flexIds(this.__wbg_ptr);
-        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-        return v1;
-    }
-    /**
      * @param {SpatialIdMap} map
      * @returns {SpatialIdSet}
      */
@@ -829,36 +697,6 @@ export class SpatialIdSet {
         _assertClass(map, SpatialIdMap);
         const ret = wasm.spatialidset_fromMap(map.__wbg_ptr);
         return SpatialIdSet.__wrap(ret);
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Float64Array}
-     */
-    getFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidset_getFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[3]) {
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-        return v2;
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Float64Array}
-     */
-    getOverlappingFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidset_getOverlappingFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[3]) {
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-        return v2;
     }
     /**
      * @param {Float64Array | number[]} id
@@ -876,6 +714,7 @@ export class SpatialIdSet {
         return v2;
     }
     /**
+     * 取得系は FlexId の数値列を返す。`RangeId` と `SingleId` への変換は TS 側で行う。
      * @param {Float64Array | number[]} id
      * @returns {Float64Array}
      */
@@ -951,36 +790,6 @@ export class SpatialIdSet {
      * @param {Float64Array | number[]} id
      * @returns {Float64Array}
      */
-    removeFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidset_removeFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[3]) {
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-        return v2;
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Float64Array}
-     */
-    removeOverlappingFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidset_removeOverlappingFlexIds(this.__wbg_ptr, ptr0, len0);
-        if (ret[3]) {
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-        return v2;
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Float64Array}
-     */
     removeOverlapping(id) {
         const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
@@ -1000,21 +809,6 @@ export class SpatialIdSet {
         const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.spatialidset_remove(this.__wbg_ptr, ptr0, len0);
-        if (ret[3]) {
-            throw takeFromExternrefTable0(ret[2]);
-        }
-        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-        return v2;
-    }
-    /**
-     * @param {Float64Array | number[]} id
-     * @returns {Float64Array}
-     */
-    spatialFaceNeighborsFlexIds(id) {
-        const ptr0 = passArrayF64ToWasm0(id, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.spatialidset_spatialFaceNeighborsFlexIds(this.__wbg_ptr, ptr0, len0);
         if (ret[3]) {
             throw takeFromExternrefTable0(ret[2]);
         }

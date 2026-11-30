@@ -103,17 +103,19 @@ describe("Query の単項演算", () => {
     );
     const parent = SingleId.create(19, 0, 0, 0);
     expect(
-      Query.from(map).zoomOut(19, "average").toMap().get(parent)[0]?.[1],
+      [...Query.from(map).zoomOut(19, "average").toMap().get(parent)][0]?.[1],
     ).toBe(45);
-    expect(Query.from(map).zoomOut(19, "max").toMap().get(parent)[0]?.[1]).toBe(
-      80,
-    );
+    expect(
+      [...Query.from(map).zoomOut(19, "max").toMap().get(parent)][0]?.[1],
+    ).toBe(80);
   });
 
   it("zoomOut は数値でない値も overwrite でまとめられる", () => {
     const map = new SpatialIdMap<string>([[SingleId.create(20, 0, 0, 0), "a"]]);
     const out = Query.from(map).zoomOut(19, "overwrite").get();
-    expect(out.map(([id, v]) => [String(id), v])).toEqual([["19/0/0/0", "a"]]);
+    expect([...out].map(([id, v]) => [String(id), v])).toEqual([
+      ["19/0/0/0", "a"],
+    ]);
   });
 
   it("extrudeX は X の範囲へ引き延ばす", () => {
@@ -279,7 +281,7 @@ describe("Query の評価", () => {
     const out = Query.from(new SpatialIdSet([at(0)]))
       .shiftX(20, 1)
       .get();
-    expect(out.map(([id, v]) => [String(id), v])).toEqual([
+    expect([...out].map(([id, v]) => [String(id), v])).toEqual([
       ["20/0/1/0", undefined],
     ]);
   });

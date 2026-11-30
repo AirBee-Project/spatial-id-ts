@@ -65,10 +65,10 @@ describe("SpatialIdSet の挿入と for...of", () => {
 describe("SpatialIdSet の取得と削除", () => {
   it("get は重なる部分を切り取って返す", () => {
     const set = new SpatialIdSet([RangeId.create(4, 3, [2, 3], 1)]);
-    expect(set.get(SingleId.create(4, 3, 3, 1)).map(String)).toEqual([
+    expect([...set.get(SingleId.create(4, 3, 3, 1))].map(String)).toEqual([
       "4/3/3/1",
     ]);
-    expect(set.get(SingleId.create(4, 3, 4, 1))).toEqual([]);
+    expect([...set.get(SingleId.create(4, 3, 4, 1))]).toEqual([]);
   });
 
   it("remove は重なる部分を取り除いて返す", () => {
@@ -93,26 +93,26 @@ describe("SpatialIdSet の FlexId で返すメソッド", () => {
 
   it("挿入した FlexId をそのまま返す", () => {
     const set = new SpatialIdSet([flex]);
-    const ids = [...set.iterFlexIds()];
+    const ids = [...set.iter().flexIds()];
     expect(ids).toHaveLength(1);
     expect(ids[0]?.equals(flex)).toBe(true);
   });
 
   it("getFlexIds は重なる部分を FlexId で返す", () => {
     const set = new SpatialIdSet([flex]);
-    const [id] = set.getFlexIds(flex);
+    const [id] = [...set.get(flex).flexIds()];
     expect(id?.equals(flex)).toBe(true);
   });
 
   it("時間を持つ FlexId も返せる", () => {
     const id = SingleId.create(4, 3, 2, 1).timeWith(1024, 7);
-    const [got] = [...new SpatialIdSet([id]).iterFlexIds()];
+    const [got] = [...new SpatialIdSet([id]).iter().flexIds()];
     expect(got?.toString()).toBe("4/3|4/2|4/1|25/7");
   });
 
   it("removeFlexIds は取り除いた部分を FlexId で返す", () => {
     const set = new SpatialIdSet([RangeId.create(4, 3, [2, 3], 1)]);
-    const removed = set.removeFlexIds(SingleId.create(4, 3, 3, 1));
+    const removed = [...set.remove(SingleId.create(4, 3, 3, 1)).flexIds()];
     expect(removed.map(String)).toEqual(["4/3|4/3|4/1"]);
     expect(singles(set)).toEqual(["4/3/2/1"]);
   });
@@ -199,10 +199,10 @@ describe("SpatialIdSet の切り取らない取得と削除", () => {
   it("getOverlapping は重なる ID を切り取らずに返す", () => {
     const set = new SpatialIdSet([range]);
     expect(singles(set.getOverlapping(target))).toEqual(["4/3/2/1", "4/3/3/1"]);
-    expect(set.getOverlappingFlexIds(target).map(String)).toEqual([
+    expect([...set.getOverlapping(target).flexIds()].map(String)).toEqual([
       "4/3|3/1|4/1",
     ]);
-    expect(set.getOverlapping(SingleId.create(4, 3, 4, 1))).toEqual([]);
+    expect([...set.getOverlapping(SingleId.create(4, 3, 4, 1))]).toEqual([]);
   });
 
   it("removeOverlapping は重なる ID を切り取らずに取り除く", () => {
@@ -216,7 +216,7 @@ describe("SpatialIdSet の切り取らない取得と削除", () => {
 
   it("removeOverlappingFlexIds は取り除いた ID を FlexId で返す", () => {
     const set = new SpatialIdSet([range]);
-    expect(set.removeOverlappingFlexIds(target).map(String)).toEqual([
+    expect([...set.removeOverlapping(target).flexIds()].map(String)).toEqual([
       "4/3|3/1|4/1",
     ]);
     expect(set.isEmpty()).toBe(true);
@@ -239,7 +239,8 @@ describe("SpatialIdSet の面で接する ID", () => {
       singles(set.spatialFaceNeighbors(SingleId.create(4, 3, 1, 1))),
     ).toEqual(["4/3/2/1", "4/3/3/1", "4/4/1/1"]);
     expect(
-      set.spatialFaceNeighborsFlexIds(SingleId.create(4, 3, 1, 1)).length,
+      [...set.spatialFaceNeighbors(SingleId.create(4, 3, 1, 1)).flexIds()]
+        .length,
     ).toBe(2);
   });
 });

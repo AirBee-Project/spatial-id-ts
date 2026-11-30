@@ -636,16 +636,11 @@ impl Query {
         self.finish(result)
     }
 
-    /// `targets` の中にある部分を `[ID の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
+    /// `targets` の中にある部分を `[FlexId の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
     ///
-    /// `overlapping` のとき `targets` で切り取らず、`flex` のとき ID を FlexId の数値列で返す。
+    /// `overlapping` のとき `targets` で切り取らない。
     #[wasm_bindgen(unchecked_return_type = "[Float64Array, unknown[]]")]
-    pub fn get(
-        mut self,
-        targets: Option<Vec<f64>>,
-        overlapping: bool,
-        flex: bool,
-    ) -> Result<Array, JsValue> {
+    pub fn get(mut self, targets: Option<Vec<f64>>, overlapping: bool) -> Result<Array, JsValue> {
         let node = self.single_sync()?;
         let q = self.to_js(node);
         let output = Self::output(
@@ -654,13 +649,8 @@ impl Query {
             overlapping,
             &CancellationToken::never(),
         );
-        Ok(if flex {
-            let result = output.flex_ids().collect::<Result<Vec<_>, _>>();
-            encode_entries(self.finish(result)?.into_iter())
-        } else {
-            let result = output.collect::<Result<Vec<_>, _>>();
-            encode_entries(self.finish(result)?.into_iter())
-        })
+        let result = output.flex_ids().collect::<Result<Vec<_>, _>>();
+        Ok(encode_entries(self.finish(result)?.into_iter()))
     }
 
     #[wasm_bindgen(js_name = toMap)]
@@ -679,7 +669,9 @@ impl Query {
         self.finish(result).map(SpatialIdSet)
     }
 
-    /// [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。FlexId では返せない。
+    /// [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。
+    ///
+    /// 非同期の評価は RangeId で返すので、同じ領域を表す FlexId に直して返す。
     ///
     /// `signal` が中断されると、`signal.reason` で reject する。
     #[wasm_bindgen(js_name = getAsync, unchecked_return_type = "[Float64Array, unknown[]]")]
@@ -698,7 +690,14 @@ impl Query {
                 .await
         });
         let entries = self.finish_abortable(result, &abort)?;
-        Ok(encode_entries(entries.into_iter()))
+        Ok(encode_entries(entries.into_iter().flat_map(
+            |(range, value): (RangeId, Value)| {
+                range
+                    .flex_ids()
+                    .map(move |flex| (flex, value.clone()))
+                    .collect::<Vec<_>>()
+            },
+        )))
     }
 
     #[wasm_bindgen(js_name = toMapAsync)]

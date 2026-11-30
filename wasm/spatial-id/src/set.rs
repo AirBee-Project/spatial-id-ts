@@ -24,41 +24,22 @@ impl SpatialIdSet {
         Ok(())
     }
 
+    /// 取得系は FlexId の数値列を返す。`RangeId` と `SingleId` への変換は TS 側で行う。
     pub fn get(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.get(decode(id)?)))
-    }
-
-    pub fn remove(&mut self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.remove(decode(id)?)))
-    }
-
-    #[wasm_bindgen(js_name = getFlexIds)]
-    pub fn get_flex_ids(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
         Ok(encode_ids(self.0.get(decode(id)?).flex_ids()))
     }
 
-    #[wasm_bindgen(js_name = removeFlexIds)]
-    pub fn remove_flex_ids(&mut self, id: &[f64]) -> Result<Vec<f64>, JsError> {
+    pub fn remove(&mut self, id: &[f64]) -> Result<Vec<f64>, JsError> {
         Ok(encode_ids(self.0.remove(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(js_name = getOverlapping)]
     pub fn get_overlapping(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.get_overlapping(decode(id)?)))
-    }
-
-    #[wasm_bindgen(js_name = getOverlappingFlexIds)]
-    pub fn get_overlapping_flex_ids(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
         Ok(encode_ids(self.0.get_overlapping(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(js_name = removeOverlapping)]
     pub fn remove_overlapping(&mut self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.remove_overlapping(decode(id)?)))
-    }
-
-    #[wasm_bindgen(js_name = removeOverlappingFlexIds)]
-    pub fn remove_overlapping_flex_ids(&mut self, id: &[f64]) -> Result<Vec<f64>, JsError> {
         Ok(encode_ids(
             self.0.remove_overlapping(decode(id)?).flex_ids(),
         ))
@@ -66,11 +47,6 @@ impl SpatialIdSet {
 
     #[wasm_bindgen(js_name = spatialFaceNeighbors)]
     pub fn spatial_face_neighbors(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
-        Ok(encode_ids(self.0.spatial_face_neighbors(decode(id)?)))
-    }
-
-    #[wasm_bindgen(js_name = spatialFaceNeighborsFlexIds)]
-    pub fn spatial_face_neighbors_flex_ids(&self, id: &[f64]) -> Result<Vec<f64>, JsError> {
         Ok(encode_ids(
             self.0.spatial_face_neighbors(decode(id)?).flex_ids(),
         ))
@@ -124,11 +100,6 @@ impl SpatialIdSet {
     }
 
     pub fn ids(&self) -> Vec<f64> {
-        encode_ids(self.0.iter())
-    }
-
-    #[wasm_bindgen(js_name = flexIds)]
-    pub fn flex_ids(&self) -> Vec<f64> {
         encode_ids(self.0.iter().flex_ids())
     }
 }

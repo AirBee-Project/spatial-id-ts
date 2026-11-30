@@ -1208,7 +1208,7 @@ dependencies = [
 [[package]]
 name = "spatial-id"
 version = "0.1.1"
-source = "git+https://github.com/AirBee-Project/spatial-id-rs.git?branch=main#1679fbd340425409d72aaec7827ab409195abc02"
+source = "git+https://github.com/AirBee-Project/spatial-id-rs.git?branch=main#65b049e42bf606e279e50f44a1479eb6876d89da"
 dependencies = [
  "crc32c",
  "futures-util",
