@@ -22,9 +22,7 @@ export async function run(parallel) {
   const map = new SpatialIdMap([[id, 10]]);
   const actual = {
     id: SingleId.create(5, 3, 2, 10).toString(),
-    get: [...Query.from(map).get(id)]
-      .map(([r, v]) => `${r}=${v}`)
-      .join(","),
+    get: [...Query.from(map).get(id)].map(([r, v]) => `${r}=${v}`).join(","),
     falloff: [...Query.from(map).falloffX(20, 2, "sum").get()]
       .map(([r, v]) => `${r}=${v}`)
       .sort()
