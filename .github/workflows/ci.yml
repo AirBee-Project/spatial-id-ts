@@ -190,7 +190,8 @@ jobs:
   browser-smoke-test:
     name: Browser Smoke Test (Chromium)
     needs: [build]
-    runs-on: ubuntu-latest
+    # Playwright が ubuntu-latest（26.04）の Chromium に対応するまで、対応済みの版に固定する。
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
