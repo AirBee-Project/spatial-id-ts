@@ -124,20 +124,16 @@
     "README.md"
   ],
   "scripts": {
-    "build": "bun scripts/generate.ts --no-update && tsup --config scripts/tsup.config.ts",
-    "clean": "rm -rf dist docs coverage wasm/*/target node_modules",
+    "build": "bun scripts/build.ts",
     "dev": "bun --conditions spatial-id-source playground/index.ts",
-    "typecheck": "tsc --noEmit",
-    "lint": "biome lint --write .",
-    "fmt": "biome format --write .",
-    "check": "tsc --noEmit && biome check .",
-    "ci": "tsc --noEmit && biome check . && bun run docs:check && bun run test",
     "test": "bun test --conditions spatial-id-source",
     "test:watch": "bun test --conditions spatial-id-source --watch",
-    "generate": "bun scripts/generate.ts",
+    "check": "tsc --noEmit && biome check .",
+    "fix": "biome check --write .",
+    "ci": "bun run check && bun run docs:check && bun run test",
     "docs": "bun scripts/docs-serve.ts",
-    "docs:build": "typedoc --options scripts/typedoc.json",
-    "docs:check": "typedoc --options scripts/typedoc.json --emit none --treatWarningsAsErrors"
+    "docs:check": "typedoc --options scripts/typedoc.json --emit none --treatWarningsAsErrors",
+    "clean": "rm -rf dist docs coverage wasm/*/target node_modules"
   },
   "keywords": [],
   "devDependencies": {
