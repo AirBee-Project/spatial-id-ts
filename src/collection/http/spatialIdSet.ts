@@ -1,8 +1,8 @@
-import type { FlexId } from "../spatial-id/flexId.js";
-import type { RangeId } from "../spatial-id/rangeId.js";
-import type { SingleId } from "../spatial-id/singleId.js";
-import type { SpatialId } from "../spatial-id/spatialId.js";
-import type { AllowedIntervals } from "../time/allowedIntervals.js";
+import type { FlexId } from "../../spatial-id/flexId.js";
+import type { RangeId } from "../../spatial-id/rangeId.js";
+import type { SingleId } from "../../spatial-id/singleId.js";
+import type { SpatialId } from "../../spatial-id/spatialId.js";
+import type { AllowedIntervals } from "../../time/allowedIntervals.js";
 import {
   decodeFlexIds,
   decodeIds,
@@ -13,14 +13,14 @@ import {
   RawOwner,
   resolveUrl,
   wasm,
-} from "./raw.js";
+} from "../raw.js";
 
 /**
  * disk 形式のファイルを HTTP の Range リクエストで読む、読み取り専用の集合。
  *
- * {@link HttpSpatialIdSet.open} で開く。取得の仕方とサーバーに求めることは {@link HttpSpatialIdMap} と同じ。
+ * {@link SpatialIdSet.open} で開く。取得の仕方とサーバーに求めることは {@link SpatialIdMap} と同じ。
  */
-export class HttpSpatialIdSet implements Disposable {
+export class SpatialIdSet implements Disposable {
   private owner: RawOwner<RawHttpSet>;
 
   private constructor(raw: RawHttpSet) {
@@ -35,8 +35,8 @@ export class HttpSpatialIdSet implements Disposable {
    * @throws `TypeError` `url` を解決できないとき
    * @throws `Error` 取得に失敗したとき、またはファイルが集合の disk 形式でないとき
    */
-  public static async open(url: string | URL): Promise<HttpSpatialIdSet> {
-    return new HttpSpatialIdSet(
+  public static async open(url: string | URL): Promise<SpatialIdSet> {
+    return new SpatialIdSet(
       await wasm().HttpSpatialIdSet.open(resolveUrl(url)),
     );
   }
@@ -50,17 +50,17 @@ export class HttpSpatialIdSet implements Disposable {
     return decodeIds(await this.owner.raw.get(encodeId(id)));
   }
 
-  /** {@link HttpSpatialIdSet.get} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
+  /** {@link SpatialIdSet.get} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
   public async getFlexIds(id: SpatialId): Promise<FlexId[]> {
     return decodeFlexIds(await this.owner.raw.getFlexIds(encodeId(id)));
   }
 
-  /** {@link HttpSpatialIdSet.get} と異なり切り取らず、`id` と重なる ID をそのまま返す。 */
+  /** {@link SpatialIdSet.get} と異なり切り取らず、`id` と重なる ID をそのまま返す。 */
   public async getOverlapping(id: SpatialId): Promise<RangeId[]> {
     return decodeIds(await this.owner.raw.getOverlapping(encodeId(id)));
   }
 
-  /** {@link HttpSpatialIdSet.getOverlapping} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
+  /** {@link SpatialIdSet.getOverlapping} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
   public async getOverlappingFlexIds(id: SpatialId): Promise<FlexId[]> {
     return decodeFlexIds(
       await this.owner.raw.getOverlappingFlexIds(encodeId(id)),
@@ -70,7 +70,7 @@ export class HttpSpatialIdSet implements Disposable {
   /**
    * 時間方向に隣り合う ID をつなげた {@link RangeId} を返す。ファイル全体を読む。
    *
-   * `allowedIntervals` の扱いは {@link SpatialIdSet.reconstructedTimeRanges} と同じ。
+   * `allowedIntervals` の扱いは {@link collection/mem!SpatialIdSet.reconstructedTimeRanges} と同じ。
    */
   public async reconstructedTimeRanges(
     allowedIntervals?: AllowedIntervals,
@@ -82,7 +82,7 @@ export class HttpSpatialIdSet implements Disposable {
     );
   }
 
-  /** {@link HttpSpatialIdSet.reconstructedTimeRanges} を、集合全体の最大ズームレベルにそろえた {@link SingleId} に展開して返す。 */
+  /** {@link SpatialIdSet.reconstructedTimeRanges} を、集合全体の最大ズームレベルにそろえた {@link SingleId} に展開して返す。 */
   public async flatSingleIds(
     allowedIntervals?: AllowedIntervals,
   ): Promise<SingleId[]> {

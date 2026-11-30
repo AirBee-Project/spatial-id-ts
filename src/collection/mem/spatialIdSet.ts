@@ -1,15 +1,8 @@
-import type { FlexId } from "../spatial-id/flexId.js";
-import type { RangeId } from "../spatial-id/rangeId.js";
-import type { SingleId } from "../spatial-id/singleId.js";
-import type { SpatialId } from "../spatial-id/spatialId.js";
-import { AllowedIntervals } from "../time/allowedIntervals.js";
-import {
-  decodeJsonSet,
-  encodeJsonDocument,
-  encodeJsonEntry,
-  type SpatialIdJson,
-} from "./json.js";
-import { Query } from "./query.js";
+import type { FlexId } from "../../spatial-id/flexId.js";
+import type { RangeId } from "../../spatial-id/rangeId.js";
+import type { SingleId } from "../../spatial-id/singleId.js";
+import type { SpatialId } from "../../spatial-id/spatialId.js";
+import { AllowedIntervals } from "../../time/allowedIntervals.js";
 import {
   decodeFlexIds,
   decodeIds,
@@ -19,7 +12,13 @@ import {
   RawOwner,
   type RawSet,
   wasm,
-} from "./raw.js";
+} from "../raw.js";
+import {
+  decodeJsonSet,
+  encodeJsonDocument,
+  encodeJsonEntry,
+  type SpatialIdJson,
+} from "./json.js";
 import type { SpatialIdMap, SpatialIdValue } from "./spatialIdMap.js";
 
 /**
@@ -213,15 +212,6 @@ export class SpatialIdSet implements Iterable<RangeId>, Disposable {
       name: "",
       ids: ids.map((id) => encodeJsonEntry(id)),
     });
-  }
-
-  /**
-   * このコレクションを入力にした {@link Query} を作る。
-   *
-   * 評価は {@link Query.get} などを呼んだときに行い、その時点の中身を使う。
-   */
-  public query(): Query<undefined> {
-    return new Query((raw) => raw.pushSet(this.owner.raw));
   }
 
   /**

@@ -3,9 +3,15 @@ import { describe, expect, it } from "vitest";
 import { enableParallel } from "../index.js";
 
 const COLLECTION_URL = new URL("../index.ts", import.meta.url).href;
+const MEM_URL = new URL("../mem/index.ts", import.meta.url).href;
+const HTTP_URL = new URL("../http/index.ts", import.meta.url).href;
+const QUERY_URL = new URL("../../query/index.ts", import.meta.url).href;
 const SPATIAL_ID_URL = new URL("../../spatial-id/index.ts", import.meta.url)
   .href;
-const FIXTURE_URL = new URL("./fixtures/u32.sid", import.meta.url).href;
+const FIXTURE_URL = new URL(
+  "../http/__tests__/fixtures/u32.sid",
+  import.meta.url,
+).href;
 
 /**
  * `raw.ts` の初期化状態はモジュール単位で保持されるため、モード遷移の検証は子プロセスを分けて実行する。
@@ -17,6 +23,9 @@ function runIsolated(body: string): {
 } {
   const code = `
     import * as collection from ${JSON.stringify(COLLECTION_URL)};
+    import * as mem from ${JSON.stringify(MEM_URL)};
+    import * as http from ${JSON.stringify(HTTP_URL)};
+    import * as query from ${JSON.stringify(QUERY_URL)};
     import * as spatialId from ${JSON.stringify(SPATIAL_ID_URL)};
     ${body}
   `;
@@ -41,7 +50,8 @@ describe("enableParallel", () => {
   it("単一スレッド版の初期化あとに呼ぶと Error を投げる", () => {
     const res = runIsolated(`
       const { SingleId } = spatialId;
-      const { SpatialIdMap, enableParallel } = collection;
+      const { SpatialIdMap } = mem;
+      const { enableParallel } = collection;
       new SpatialIdMap([[SingleId.create(20, 0, 0, 0), 1]]);
       try {
         await enableParallel(2);
@@ -56,7 +66,8 @@ describe("enableParallel", () => {
 
   it("enableParallel の完了前にコレクションを使うと Error を投げる", () => {
     const res = runIsolated(`
-      const { SpatialIdMap, enableParallel } = collection;
+      const { SpatialIdMap } = mem;
+      const { enableParallel } = collection;
       const pending = enableParallel(2);
       try {
         new SpatialIdMap();
@@ -73,7 +84,8 @@ describe("enableParallel", () => {
   it("SharedArrayBuffer や crossOriginIsolated が使えない環境では false を返して単一スレッド版へフォールバックする", () => {
     const res = runIsolated(`
       const { SingleId } = spatialId;
-      const { SpatialIdMap, enableParallel } = collection;
+      const { SpatialIdMap } = mem;
+      const { enableParallel } = collection;
       Object.defineProperty(globalThis, "crossOriginIsolated", { value: false, configurable: true });
       const ok = await enableParallel();
       const map = new SpatialIdMap([[SingleId.create(20, 0, 10, 20), 42]]);
@@ -90,7 +102,9 @@ describe("enableParallel", () => {
   it("並列版で空間演算・JSコールバック・エラー伝播が動き、そのまま終了できる", () => {
     const res = runIsolated(`
       const { SingleId } = spatialId;
-      const { SpatialIdMap, SpatialIdSet, enableParallel } = collection;
+      const { SpatialIdMap, SpatialIdSet } = mem;
+      const { Query } = query;
+      const { enableParallel } = collection;
 
       const first = await enableParallel(2);
       const second = await enableParallel(8);
@@ -99,10 +113,9 @@ describe("enableParallel", () => {
       const b = new SpatialIdMap([[SingleId.create(20, 0, 102, 200), 4]]);
       const set = SpatialIdSet.from(a);
 
-      const merged = a
-        .query()
+      const merged = Query.from(a)
         .falloffX(20, 2, "sum")
-        .merge(b.query().falloffX(20, 2, "max"), "max")
+        .merge(Query.from(b).falloffX(20, 2, "max"), "max")
         .mapValues((v) => v * 10)
         .filterIn({ start: 20, end: 50 })
         .toMap();
@@ -111,8 +124,8 @@ describe("enableParallel", () => {
 
       let caught = "";
       try {
-        a.query()
-          .merge(b.query().mapValues(() => { throw new Error("boom"); }), "max")
+        Query.from(a)
+          .merge(Query.from(b).mapValues(() => { throw new Error("boom"); }), "max")
           .get();
       } catch (e) {
         caught = e instanceof Error ? e.message : String(e);
@@ -145,7 +158,8 @@ describe("enableParallel", () => {
   it("並列版でも HTTP のコレクションを読める", () => {
     const res = runIsolated(`
       const { SingleId } = spatialId;
-      const { HttpSpatialIdMap, enableParallel } = collection;
+      const { SpatialIdMap } = http;
+      const { enableParallel } = collection;
       const body = await Bun.file(new URL(${JSON.stringify(FIXTURE_URL)})).bytes();
       const server = Bun.serve({
         port: 0,
@@ -155,7 +169,7 @@ describe("enableParallel", () => {
         },
       });
       const ok = await enableParallel(2);
-      const map = await HttpSpatialIdMap.open(new URL("/u32.sid", server.url), "u32");
+      const map = await SpatialIdMap.open(new URL("/u32.sid", server.url), "u32");
       const entries = (await map.get(SingleId.create(10, 0, 901, 401))).map(([id, v]) => id.toString() + "=" + v);
       server.stop(true);
       console.log(JSON.stringify({ ok, entries }));
