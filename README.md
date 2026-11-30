@@ -51,7 +51,7 @@ import { Query } from "@airbee-project/spatial-id/query";
 const risk = Query.from(map).falloffX(20, 5, "max").merge(other, "sum").toMap();
 ```
 
-数値の演算（`falloffX`、`filterIn` など）と数値の規則（`sum`、`average` など）は、値が安全な整数のマップでだけ使えます。
+数値の演算（`falloffX` など）と数値の規則（`sum`、`average` など）は、値が安全な整数のマップでだけ使えます。
 
 入力に HTTP のコレクション（下記）を含む `Query` は `Query<V, ReadAsync>` になり、`get` や `toMap` が Promise を返します。評価に要る範囲だけを取得し、取得したあとの演算はメモリ上のコレクションと同じく進みます。`get` などには `{ signal }` で `AbortSignal` を渡せます。`getFlexIds` と `getOverlappingFlexIds` は、メモリ上のコレクションだけを入力にした `Query<V, ReadSync>` でだけ使えます。
 

@@ -128,25 +128,6 @@ describe("Query の単項演算", () => {
       ]),
     );
   });
-
-  it("filterEq、filterIn、filterNotIn は値で絞り込む", () => {
-    const map = mapOf([
-      [0, 10],
-      [1, 40],
-      [2, 70],
-      [3, 80],
-    ]);
-    expect([...row(Query.from(map).filterEq(70).get()).keys()]).toEqual([2]);
-    expect([
-      ...row(Query.from(map).filterIn({ start: 40, end: 80 }).get()).keys(),
-    ]).toEqual([1, 2]);
-    expect([
-      ...row(Query.from(map).filterNotIn({ start: 40, end: 80 }).get()).keys(),
-    ]).toEqual([0, 3]);
-    expect([
-      ...row(Query.from(map).filterIn({ end: 40 }).get()).keys(),
-    ]).toEqual([0]);
-  });
 });
 
 describe("Query の値の変換", () => {
@@ -329,7 +310,7 @@ describe("Query の評価", () => {
           visited.push(v);
           return v;
         })
-        .filterEq(2)
+        .falloffX(20, 1, "max")
         .get(),
     ).toThrow(TypeError);
     expect(visited).toEqual([1.5]);
@@ -393,8 +374,6 @@ describe("Query の型", () => {
     names.zoomOut(19, "sum");
     // @ts-expect-error 減衰は数値の Query でだけ使える
     names.falloffX(20, 1, "max");
-    // @ts-expect-error 値の範囲での絞り込みは数値の Query でだけ使える
-    names.filterIn({ start: 0 });
     names.zoomOut(19, "keepExisting");
   });
 
