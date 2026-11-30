@@ -103,6 +103,8 @@ export interface RawQuery {
   free(): void;
   pushMap(map: RawMap): void;
   pushSet(set: RawSet): void;
+  pushHttpMap(map: RawHttpMap): void;
+  pushHttpSet(set: RawHttpSet): void;
   shift(z: number, f: number, x: number, y: number): void;
   zoomOut(z: number, policy: number): void;
   extrude(
@@ -136,6 +138,13 @@ export interface RawQuery {
   ): [Float64Array, unknown[]];
   toMap(): RawMap;
   toSet(): RawSet;
+  getAsync(
+    targets: Float64Array | undefined,
+    overlapping: boolean,
+    signal: AbortSignal | undefined,
+  ): Promise<[Float64Array, unknown[]]>;
+  toMapAsync(signal: AbortSignal | undefined): Promise<RawMap>;
+  toSetAsync(signal: AbortSignal | undefined): Promise<RawSet>;
 }
 
 export interface WasmBackend {

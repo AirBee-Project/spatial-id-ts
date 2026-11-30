@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Query } from "../../../query/query.js";
 import { RangeId } from "../../../spatial-id/rangeId.js";
 import { SingleId } from "../../../spatial-id/singleId.js";
 import { SpatialIdMap as MemMap } from "../../mem/spatialIdMap.js";
@@ -183,5 +184,90 @@ describe("http の SpatialIdSet", () => {
       ids(mem.reconstructedTimeRanges()),
     );
     expect(await set.count()).toBe([...mem.iterFlexIds()].length);
+  });
+});
+
+describe("http のコレクションを入力にした Query", () => {
+  const mem = new MemMap(entries);
+  const other = new MemMap<number>([
+    [SingleId.create(10, 0, 905, 401), 7],
+    [SingleId.create(10, 0, 950, 400), 3],
+  ]);
+
+  it("評価の結果を Promise で返し、メモリ上のマップと同じ結果になる", async () => {
+    using map = await SpatialIdMap.open(url("u32"), "u32");
+    const result = Query.from(map).get(targets[0]);
+    expect(result).toBeInstanceOf(Promise);
+    expect(singles(await result)).toEqual(
+      singles(Query.from(mem).get(targets[0])),
+    );
+  });
+
+  it("数値の演算とメモリ上のコレクションとの二項演算を組み合わせられる", async () => {
+    using map = await SpatialIdMap.open(url("u32"), "u32");
+    const remote = Query.from(map)
+      .falloffX(10, 2, "max")
+      .merge(other, "sum")
+      .filterIn({ start: 1000 });
+    const local = Query.from(mem)
+      .falloffX(10, 2, "max")
+      .merge(other, "sum")
+      .filterIn({ start: 1000 });
+    expect(singles(await remote.get())).toEqual(singles(local.get()));
+  });
+
+  it("同期の Query に http のマップを重ねると、結果は Promise になる", async () => {
+    using map = await SpatialIdMap.open(url("u32"), "u32");
+    const q = Query.from(other).merge(map, "max");
+    expect(singles(await q.get())).toEqual(
+      singles(Query.from(other).merge(mem, "max").get()),
+    );
+  });
+
+  it("toMap と toSet はメモリ上のコレクションを返す", async () => {
+    using map = await SpatialIdMap.open(url("string"), "string");
+    using set = await SpatialIdSet.open(url("set"));
+    const strings = await Query.from(map)
+      .mapValues((v) => `${v}!`)
+      .toMap();
+    expect(strings).toBeInstanceOf(MemMap);
+    expect(singles(strings.get(targets[0] as RangeId))).toEqual(
+      singles(mem.get(targets[0] as RangeId)).map(
+        ([id, v]): [string, string] => [id, `v${v % 3}!`],
+      ),
+    );
+    const ids = await Query.from(set).intersection(other).toSet();
+    expect(ids).toBeInstanceOf(MemSet);
+    expect(ids.count()).toBe(1);
+  });
+
+  it("safe integer を超える値を返すと RangeError で失敗する", async () => {
+    using map = await SpatialIdMap.open(url("i64"), "i64");
+    await expect(Query.from(map).get()).rejects.toThrow(RangeError);
+  });
+
+  it("AbortSignal で中断すると signal.reason で失敗する", async () => {
+    using map = await SpatialIdMap.open(url("u32"), "u32");
+    const aborted = AbortSignal.abort();
+    await expect(
+      Query.from(map).get(undefined, { signal: aborted }),
+    ).rejects.toBe(aborted.reason);
+
+    const controller = new AbortController();
+    const pending = Query.from(map).toMap({ signal: controller.signal });
+    controller.abort();
+    await expect(pending).rejects.toBe(controller.signal.reason);
+
+    expect(() => Query.from(mem).get(undefined, { signal: aborted })).toThrow();
+  });
+
+  it("FlexId で返すメソッドは同期の Query でだけ呼べる", async () => {
+    using map = await SpatialIdMap.open(url("u32"), "u32");
+    const q = Query.from(map);
+    // @ts-expect-error ReadAsync の Query は FlexId で返せない
+    expect(() => q.getFlexIds()).toThrow();
+    // @ts-expect-error ReadAsync の Query は同期の Query の代わりに渡せない
+    const sync: Query<number> = q;
+    expect(sync).toBe(q);
   });
 });
