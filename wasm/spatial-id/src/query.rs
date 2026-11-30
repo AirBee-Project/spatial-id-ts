@@ -13,7 +13,6 @@ use crate::http::{HttpSpatialIdMap, HttpSpatialIdSet};
 use crate::map::SpatialIdMap;
 use crate::set::SpatialIdSet;
 use crate::value::{Failure, Local, Value};
-use core::ops::{Bound, RangeBounds};
 use futures_util::TryStreamExt;
 use js_sys::{Array, Float64Array, Function, RangeError, TypeError};
 use spatial_id::query::merge_policy::{
@@ -561,47 +560,6 @@ impl Query {
         Ok(())
     }
 
-    /// `kind` は 0 が `start` と等しい値、1 が `[start, end)` に入る値、2 が `[start, end)` の外の値を残す。
-    /// 範囲の `start` と `end` を省くと、その側に端を設けない。
-    #[wasm_bindgen(js_name = filterNumbers)]
-    pub fn filter_numbers(
-        &mut self,
-        kind: u8,
-        start: Option<f64>,
-        end: Option<f64>,
-    ) -> Result<(), JsError> {
-        let start_name = if kind == 0 { "value" } else { "start" };
-        let start = start.map(|v| integer::<i64>(v, start_name)).transpose()?;
-        let end = end.map(|v| integer::<i64>(v, "end")).transpose()?;
-        if let (Some(s), Some(e)) = (start, end)
-            && s > e
-        {
-            return Err(JsError::new(
-                "value range lower bound is greater than upper bound",
-            ));
-        }
-        let range = (
-            start.map_or(Bound::Unbounded, Bound::Included),
-            end.map_or(Bound::Unbounded, Bound::Excluded),
-        );
-        let entry = each_mode!(self.pop()?, n => {
-            let q = self.to_int(n);
-            Node::Int(match kind {
-                0 => {
-                    let target = start.ok_or_else(|| JsError::new("value is required"))?;
-                    q.filter_values(move |v| *v == target)
-                }
-                1 | 2 => {
-                    let inside = kind == 1;
-                    q.filter_values(move |v| range.contains(v) == inside)
-                }
-                _ => return Err(JsError::new("unknown filter")),
-            })
-        });
-        self.stack.push(entry);
-        Ok(())
-    }
-
     /// `kind` は 0 が filter、1 が map、2 が filterMap。filterMap は `undefined` を返した要素を取り除く。
     ///
     /// `withId` のとき `f` は `(flexId, value)`、そうでなければ `(value)` を受け取る。
@@ -636,16 +594,11 @@ impl Query {
         self.finish(result)
     }
 
-    /// `targets` の中にある部分を `[ID の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
+    /// `targets` の中にある部分を `[FlexId の数値列, 値の配列]` で返す。`targets` を省くと全体を返す。
     ///
-    /// `overlapping` のとき `targets` で切り取らず、`flex` のとき ID を FlexId の数値列で返す。
+    /// `overlapping` のとき `targets` で切り取らない。
     #[wasm_bindgen(unchecked_return_type = "[Float64Array, unknown[]]")]
-    pub fn get(
-        mut self,
-        targets: Option<Vec<f64>>,
-        overlapping: bool,
-        flex: bool,
-    ) -> Result<Array, JsValue> {
+    pub fn get(mut self, targets: Option<Vec<f64>>, overlapping: bool) -> Result<Array, JsValue> {
         let node = self.single_sync()?;
         let q = self.to_js(node);
         let output = Self::output(
@@ -654,13 +607,8 @@ impl Query {
             overlapping,
             &CancellationToken::never(),
         );
-        Ok(if flex {
-            let result = output.flex_ids().collect::<Result<Vec<_>, _>>();
-            encode_entries(self.finish(result)?.into_iter())
-        } else {
-            let result = output.collect::<Result<Vec<_>, _>>();
-            encode_entries(self.finish(result)?.into_iter())
-        })
+        let result = output.flex_ids().collect::<Result<Vec<_>, _>>();
+        Ok(encode_entries(self.finish(result)?.into_iter()))
     }
 
     #[wasm_bindgen(js_name = toMap)]
@@ -679,7 +627,9 @@ impl Query {
         self.finish(result).map(SpatialIdSet)
     }
 
-    /// [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。FlexId では返せない。
+    /// [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。
+    ///
+    /// 非同期の評価は RangeId で返すので、同じ領域を表す FlexId に直して返す。
     ///
     /// `signal` が中断されると、`signal.reason` で reject する。
     #[wasm_bindgen(js_name = getAsync, unchecked_return_type = "[Float64Array, unknown[]]")]
@@ -698,7 +648,14 @@ impl Query {
                 .await
         });
         let entries = self.finish_abortable(result, &abort)?;
-        Ok(encode_entries(entries.into_iter()))
+        Ok(encode_entries(entries.into_iter().flat_map(
+            |(range, value): (RangeId, Value)| {
+                range
+                    .flex_ids()
+                    .map(move |flex| (flex, value.clone()))
+                    .collect::<Vec<_>>()
+            },
+        )))
     }
 
     #[wasm_bindgen(js_name = toMapAsync)]

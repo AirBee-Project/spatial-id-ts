@@ -19,7 +19,7 @@ console.time("query");
 const risk = spreadRisk(bldg)
   .merge(spreadRisk(tran), "max")
   .zoomOut(23, "average")
-  .filterIn({ start: 0, end: 100 })
+  .filterValues((v) => v >= 0 && v < 100)
   .toMap();
 console.timeEnd("query");
 

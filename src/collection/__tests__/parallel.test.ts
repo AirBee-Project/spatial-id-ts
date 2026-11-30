@@ -117,7 +117,7 @@ describe("enableParallel", () => {
         .falloffX(20, 2, "sum")
         .merge(Query.from(b).falloffX(20, 2, "max"), "max")
         .mapValues((v) => v * 10)
-        .filterIn({ start: 20, end: 50 })
+        .filterValues((v) => v >= 20 && v < 50)
         .toMap();
 
       const sumByX = [...merged].map(([id, v]) => id.toString() + "=" + v);
@@ -170,8 +170,8 @@ describe("enableParallel", () => {
       });
       const ok = await enableParallel(2);
       const map = await SpatialIdMap.open(new URL("/u32.sid", server.url), "u32");
-      const entries = (await map.get(SingleId.create(10, 0, 901, 401))).map(([id, v]) => id.toString() + "=" + v);
-      const spread = (await query.Query.from(map).falloffX(10, 4, "sum").get(SingleId.create(10, 0, 899, 401)))
+      const entries = [...(await map.get(SingleId.create(10, 0, 901, 401)))].map(([id, v]) => id.toString() + "=" + v);
+      const spread = [...(await query.Query.from(map).falloffX(10, 4, "sum").get(SingleId.create(10, 0, 899, 401)))]
         .map(([id, v]) => id.toString() + "=" + v);
       server.stop(true);
       console.log(JSON.stringify({ ok, entries, spread }));

@@ -25,36 +25,19 @@ impl SpatialIdMap {
         Ok(())
     }
 
+    /// 取得系は `[FlexId の数値列, 値の配列]` を返す。`RangeId` と `SingleId` への変換は TS 側で行う。
     #[wasm_bindgen(unchecked_return_type = "[Float64Array, unknown[]]")]
     pub fn get(&self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.get(decode(id)?)))
+        Ok(encode_entries(self.0.get(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(unchecked_return_type = "[Float64Array, unknown[]]")]
     pub fn remove(&mut self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.remove(decode(id)?)))
-    }
-
-    #[wasm_bindgen(js_name = getFlexIds, unchecked_return_type = "[Float64Array, unknown[]]")]
-    pub fn get_flex_ids(&self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.get(decode(id)?).flex_ids()))
-    }
-
-    #[wasm_bindgen(js_name = removeFlexIds, unchecked_return_type = "[Float64Array, unknown[]]")]
-    pub fn remove_flex_ids(&mut self, id: &[f64]) -> Result<Array, JsError> {
         Ok(encode_entries(self.0.remove(decode(id)?).flex_ids()))
     }
 
     #[wasm_bindgen(js_name = getOverlapping, unchecked_return_type = "[Float64Array, unknown[]]")]
     pub fn get_overlapping(&self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.get_overlapping(decode(id)?)))
-    }
-
-    #[wasm_bindgen(
-        js_name = getOverlappingFlexIds,
-        unchecked_return_type = "[Float64Array, unknown[]]"
-    )]
-    pub fn get_overlapping_flex_ids(&self, id: &[f64]) -> Result<Array, JsError> {
         Ok(encode_entries(
             self.0.get_overlapping(decode(id)?).flex_ids(),
         ))
@@ -65,14 +48,6 @@ impl SpatialIdMap {
         unchecked_return_type = "[Float64Array, unknown[]]"
     )]
     pub fn remove_overlapping(&mut self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.remove_overlapping(decode(id)?)))
-    }
-
-    #[wasm_bindgen(
-        js_name = removeOverlappingFlexIds,
-        unchecked_return_type = "[Float64Array, unknown[]]"
-    )]
-    pub fn remove_overlapping_flex_ids(&mut self, id: &[f64]) -> Result<Array, JsError> {
         Ok(encode_entries(
             self.0.remove_overlapping(decode(id)?).flex_ids(),
         ))
@@ -83,14 +58,6 @@ impl SpatialIdMap {
         unchecked_return_type = "[Float64Array, unknown[]]"
     )]
     pub fn spatial_face_neighbors(&self, id: &[f64]) -> Result<Array, JsError> {
-        Ok(encode_entries(self.0.spatial_face_neighbors(decode(id)?)))
-    }
-
-    #[wasm_bindgen(
-        js_name = spatialFaceNeighborsFlexIds,
-        unchecked_return_type = "[Float64Array, unknown[]]"
-    )]
-    pub fn spatial_face_neighbors_flex_ids(&self, id: &[f64]) -> Result<Array, JsError> {
         Ok(encode_entries(
             self.0.spatial_face_neighbors(decode(id)?).flex_ids(),
         ))
@@ -145,11 +112,6 @@ impl SpatialIdMap {
 
     #[wasm_bindgen(unchecked_return_type = "[Float64Array, unknown[]]")]
     pub fn entries(&self) -> Array {
-        encode_entries(self.0.iter())
-    }
-
-    #[wasm_bindgen(js_name = flexEntries, unchecked_return_type = "[Float64Array, unknown[]]")]
-    pub fn flex_entries(&self) -> Array {
         encode_entries(self.0.iter().flex_ids())
     }
 }

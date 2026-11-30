@@ -26,13 +26,22 @@ import { RangeId, SingleId } from "@airbee-project/spatial-id/spatial-id";
 
 // 重なる ID を挿入しても、同じ場所を二重には持たない。
 const set = new SpatialIdSet([RangeId.create(4, 3, [2, 3], 1)]);
-set.get(SingleId.create(4, 3, 3, 1)); // 重なる部分を RangeId で返す
+set.get(SingleId.create(4, 3, 3, 1)); // 重なる部分を返す。回すと RangeId が出る
 
 // 場所ごとにプリミティブ値を持つ。値は === で比べる。
 using map = new SpatialIdMap<number>([[SingleId.create(4, 3, 2, 1), 10]]);
 for (const [id, value] of map) {
   console.log(id.toString(), value);
 }
+```
+
+取得するメソッド（`get`、`remove`、`getOverlapping`、`spatialFaceNeighbors`、`iter`）は、配列ではなく `SpatialIdIter` を返します。回すと `RangeId`（マップでは `RangeId` と値の組）が出ます。`flexIds()` で内部の `FlexId`、`singleIds()` で `SingleId` に切り替えられます。配列にするには `[...iter]` を使います。
+
+```ts
+const area = SingleId.create(4, 3, 3, 1);
+for (const id of set.get(area)) {} // RangeId
+for (const id of set.get(area).flexIds()) {} // FlexId
+for (const id of set.get(area).singleIds()) {} // SingleId
 ```
 
 `toJSON` と `fromJSON` で、[時空間データスキーマ](https://airbee-project.github.io/schemas/json/v1.0.json)の JSON と相互に変換できます。
@@ -51,9 +60,9 @@ import { Query } from "@airbee-project/spatial-id/query";
 const risk = Query.from(map).falloffX(20, 5, "max").merge(other, "sum").toMap();
 ```
 
-数値の演算（`falloffX`、`filterIn` など）と数値の規則（`sum`、`average` など）は、値が安全な整数のマップでだけ使えます。
+数値の演算（`falloffX` など）と数値の規則（`sum`、`average` など）は、値が安全な整数のマップでだけ使えます。
 
-入力に HTTP のコレクション（下記）を含む `Query` は `Query<V, ReadAsync>` になり、`get` や `toMap` が Promise を返します。評価に要る範囲だけを取得し、取得したあとの演算はメモリ上のコレクションと同じく進みます。`get` などには `{ signal }` で `AbortSignal` を渡せます。`getFlexIds` と `getOverlappingFlexIds` は、メモリ上のコレクションだけを入力にした `Query<V, ReadSync>` でだけ使えます。
+入力に HTTP のコレクション（下記）を含む `Query` は `Query<V, ReadAsync>` になり、`get` や `toMap` が Promise を返します。評価に要る範囲だけを取得し、取得したあとの演算はメモリ上のコレクションと同じく進みます。`get` などには `{ signal }` で `AbortSignal` を渡せます。
 
 ## HTTP で読む
 
@@ -64,7 +73,7 @@ import { SpatialIdMap } from "@airbee-project/spatial-id/collection/http";
 import { SingleId } from "@airbee-project/spatial-id/spatial-id";
 
 using map = await SpatialIdMap.open("https://example.com/risk.sid", "u32");
-const found = await map.get(SingleId.create(20, 0, 931000, 412000));
+const found = [...(await map.get(SingleId.create(20, 0, 931000, 412000)))];
 ```
 
 ファイルを配信するサーバーは、Range リクエストに `206 Partial Content` で応える必要があります。別のオリジンから読むときは CORS の許可も必要です。開いたあとのファイルの置き換えに気づくには、`Access-Control-Expose-Headers: ETag` で ETag を公開し、`If-Match` ヘッダーを付けたプリフライトを許可します。ETag を公開しなくても読めますが、置き換えたファイルを古いページと混ぜて読むことがあります。
@@ -73,33 +82,4 @@ const found = await map.get(SingleId.create(20, 0, 931000, 412000));
 
 中身は Wasm のメモリに置き、GC で回収されたときに解放するので、後始末は要りません。大きな集合を作っては捨てることを繰り返すときは、`using` で宣言すると、スコープを抜けた時点で解放できます。
 
-## 開発
-
-```bash
-bun install
-bun run ci       # 型チェック、lint、テスト
-bun run build
-```
-
-### Wasm の更新
-
-`src/collection/wasm/gen`（単一スレッド版）と `src/collection/wasm/gen-parallel`（並列版）の Wasm は [spatial-id-rs](https://github.com/AirBee-Project/spatial-id-rs) の `main` から作り、使ったコミットを `wasm/spatial-id/Cargo.lock` に記録しています。次のコマンドで `main` の最新を取り直し、作り直します。
-
-```bash
-bun run generate
-```
-
-必要なもの:
-
-- cargo と `wasm32-unknown-unknown` ターゲット（`rustup target add wasm32-unknown-unknown`）
-- 並列版用の nightly ツールチェインと `rust-src` コンポーネント（`rustup toolchain install nightly --component rust-src`）
-- `wasm/spatial-id/Cargo.lock` と同じ版の wasm-bindgen-cli（違うとコマンドが版を示して止まります）
-- binaryen 133 の wasm-opt（任意。あれば速度を保ったままサイズを縮めます。CI では必須です）
-
-### テスト用の disk 形式のファイル
-
-`src/collection/http/__tests__/fixtures` のファイルは `wasm/fixture` が書き出したものです。中身を変えるときは、`wasm/fixture/src/main.rs` と `src/collection/http/__tests__/http.test.ts` の `entries` をそろえてから、次のコマンドで書き出し直します。
-
-```bash
-cargo run --manifest-path wasm/fixture/Cargo.toml -- src/collection/http/__tests__/fixtures
-```
+開発に参加するときは [CONTRIBUTING.md](CONTRIBUTING.md) を見てください。

@@ -3,8 +3,8 @@ import type { RangeId } from "../../spatial-id/rangeId.js";
 import type { SingleId } from "../../spatial-id/singleId.js";
 import type { SpatialId } from "../../spatial-id/spatialId.js";
 import type { AllowedIntervals } from "../../time/allowedIntervals.js";
+import { SpatialIdIter } from "../iter.js";
 import {
-  decodeFlexIds,
   decodeIds,
   decodeSingleIds,
   encodeId,
@@ -46,25 +46,13 @@ export class SpatialIdSet implements Disposable {
    *
    * @throws `Error` 取得に失敗したとき、またはファイルが開いたあとに置き換えられたとき
    */
-  public async get(id: SpatialId): Promise<RangeId[]> {
-    return decodeIds(await this.owner.raw.get(encodeId(id)));
-  }
-
-  /** {@link SpatialIdSet.get} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
-  public async getFlexIds(id: SpatialId): Promise<FlexId[]> {
-    return decodeFlexIds(await this.owner.raw.getFlexIds(encodeId(id)));
+  public async get(id: SpatialId): Promise<SpatialIdIter<FlexId>> {
+    return new SpatialIdIter(await this.owner.raw.get(encodeId(id)));
   }
 
   /** {@link SpatialIdSet.get} と異なり切り取らず、`id` と重なる ID をそのまま返す。 */
-  public async getOverlapping(id: SpatialId): Promise<RangeId[]> {
-    return decodeIds(await this.owner.raw.getOverlapping(encodeId(id)));
-  }
-
-  /** {@link SpatialIdSet.getOverlapping} と同じだが、内部で持つ {@link FlexId} の単位で返す。 */
-  public async getOverlappingFlexIds(id: SpatialId): Promise<FlexId[]> {
-    return decodeFlexIds(
-      await this.owner.raw.getOverlappingFlexIds(encodeId(id)),
-    );
+  public async getOverlapping(id: SpatialId): Promise<SpatialIdIter<FlexId>> {
+    return new SpatialIdIter(await this.owner.raw.getOverlapping(encodeId(id)));
   }
 
   /**

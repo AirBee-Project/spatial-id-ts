@@ -32,7 +32,7 @@ runs:
       shell: bash
       run: cargo install wasm-bindgen-cli --version ${{ steps.bindgen.outputs.version }} --locked
 
-    # generate.ts の注記のとおり、binaryen 133 の形式なら Bun でも読める。版を上げるときは Bun で読めるか確かめる。
+    # scripts/generate.ts の注記のとおり、binaryen 133 の形式なら Bun でも読める。版を上げるときは Bun で読めるか確かめる。
     - name: Cache binaryen
       id: binaryen-cache
       uses: actions/cache@v4

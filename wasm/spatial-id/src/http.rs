@@ -7,7 +7,7 @@ use crate::query::Node;
 use crate::value::{Failure, Value};
 use futures_util::future::{FutureExt, LocalBoxFuture};
 use js_sys::{Array, Float64Array, Promise, RangeError, TypeError};
-use spatial_id::collection::{IdIter, http};
+use spatial_id::collection::{SpatialIdIter, http};
 use spatial_id::query::{
     CancellationToken, Query as Inner, QueryStream, ReadAsync, SafeValue, Source,
 };
@@ -104,7 +104,6 @@ trait RemoteMap {
         self: Arc<Self>,
         id: RangeId,
         overlapping: bool,
-        flex: bool,
     ) -> LocalBoxFuture<'static, Result<Array, JsValue>>;
 
     fn fetch_time_ranges(
@@ -125,7 +124,6 @@ impl<V: Primitive> RemoteMap for http::SpatialIdMap<V> {
         self: Arc<Self>,
         id: RangeId,
         overlapping: bool,
-        flex: bool,
     ) -> LocalBoxFuture<'static, Result<Array, JsValue>> {
         async move {
             let found = if overlapping {
@@ -134,11 +132,7 @@ impl<V: Primitive> RemoteMap for http::SpatialIdMap<V> {
                 self.get(id).await
             }
             .map_err(to_js_error)?;
-            if flex {
-                V::encode_entries(found.flex_ids())
-            } else {
-                V::encode_entries(found)
-            }
+            V::encode_entries(found.flex_ids())
         }
         .boxed_local()
     }
@@ -185,8 +179,8 @@ impl HttpSpatialIdMap {
         self.0.clone().node(failure)
     }
 
-    fn fetch(&self, id: &[f64], overlapping: bool, flex: bool) -> Result<Promise, JsError> {
-        let entries = self.0.clone().fetch(decode(id)?, overlapping, flex);
+    fn fetch(&self, id: &[f64], overlapping: bool) -> Result<Promise, JsError> {
+        let entries = self.0.clone().fetch(decode(id)?, overlapping);
         Ok(future_to_promise(entries.map(|r| r.map(JsValue::from))))
     }
 
@@ -229,15 +223,7 @@ impl HttpSpatialIdMap {
 
     #[wasm_bindgen(unchecked_return_type = "Promise<[Float64Array, unknown[]]>")]
     pub fn get(&self, id: &[f64]) -> Result<Promise, JsError> {
-        self.fetch(id, false, false)
-    }
-
-    #[wasm_bindgen(
-        js_name = getFlexIds,
-        unchecked_return_type = "Promise<[Float64Array, unknown[]]>"
-    )]
-    pub fn get_flex_ids(&self, id: &[f64]) -> Result<Promise, JsError> {
-        self.fetch(id, false, true)
+        self.fetch(id, false)
     }
 
     #[wasm_bindgen(
@@ -245,15 +231,7 @@ impl HttpSpatialIdMap {
         unchecked_return_type = "Promise<[Float64Array, unknown[]]>"
     )]
     pub fn get_overlapping(&self, id: &[f64]) -> Result<Promise, JsError> {
-        self.fetch(id, true, false)
-    }
-
-    #[wasm_bindgen(
-        js_name = getOverlappingFlexIds,
-        unchecked_return_type = "Promise<[Float64Array, unknown[]]>"
-    )]
-    pub fn get_overlapping_flex_ids(&self, id: &[f64]) -> Result<Promise, JsError> {
-        self.fetch(id, true, true)
+        self.fetch(id, true)
     }
 
     #[wasm_bindgen(
@@ -295,22 +273,17 @@ impl HttpSpatialIdSet {
         Shared(self.0.clone()).query()
     }
 
-    fn encode(found: IdIter<impl Iterator<Item = FlexId>>, flex: bool) -> Float64Array {
-        let ids = if flex {
-            encode_ids(found.flex_ids())
-        } else {
-            encode_ids(found)
-        };
-        Float64Array::from(ids.as_slice())
+    fn encode(found: SpatialIdIter<impl Iterator<Item = FlexId>>) -> Float64Array {
+        Float64Array::from(encode_ids(found.flex_ids()).as_slice())
     }
 
-    fn fetch(&self, id: &[f64], overlapping: bool, flex: bool) -> Result<Promise, JsError> {
+    fn fetch(&self, id: &[f64], overlapping: bool) -> Result<Promise, JsError> {
         let (set, id) = (self.0.clone(), decode(id)?);
         Ok(future_to_promise(async move {
             let ids = if overlapping {
-                Self::encode(set.get_overlapping(id).await.map_err(to_js_error)?, flex)
+                Self::encode(set.get_overlapping(id).await.map_err(to_js_error)?)
             } else {
-                Self::encode(set.get(id).await.map_err(to_js_error)?, flex)
+                Self::encode(set.get(id).await.map_err(to_js_error)?)
             };
             Ok(ids.into())
         }))
@@ -326,25 +299,12 @@ impl HttpSpatialIdSet {
 
     #[wasm_bindgen(unchecked_return_type = "Promise<Float64Array>")]
     pub fn get(&self, id: &[f64]) -> Result<Promise, JsError> {
-        self.fetch(id, false, false)
-    }
-
-    #[wasm_bindgen(js_name = getFlexIds, unchecked_return_type = "Promise<Float64Array>")]
-    pub fn get_flex_ids(&self, id: &[f64]) -> Result<Promise, JsError> {
-        self.fetch(id, false, true)
+        self.fetch(id, false)
     }
 
     #[wasm_bindgen(js_name = getOverlapping, unchecked_return_type = "Promise<Float64Array>")]
     pub fn get_overlapping(&self, id: &[f64]) -> Result<Promise, JsError> {
-        self.fetch(id, true, false)
-    }
-
-    #[wasm_bindgen(
-        js_name = getOverlappingFlexIds,
-        unchecked_return_type = "Promise<Float64Array>"
-    )]
-    pub fn get_overlapping_flex_ids(&self, id: &[f64]) -> Result<Promise, JsError> {
-        self.fetch(id, true, true)
+        self.fetch(id, true)
     }
 
     #[wasm_bindgen(

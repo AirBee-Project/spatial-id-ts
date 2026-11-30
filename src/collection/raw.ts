@@ -22,14 +22,9 @@ export interface RawMap {
   insert(id: Float64Array, value: unknown): void;
   get(id: Float64Array): [Float64Array, unknown[]];
   remove(id: Float64Array): [Float64Array, unknown[]];
-  getFlexIds(id: Float64Array): [Float64Array, unknown[]];
-  removeFlexIds(id: Float64Array): [Float64Array, unknown[]];
   getOverlapping(id: Float64Array): [Float64Array, unknown[]];
-  getOverlappingFlexIds(id: Float64Array): [Float64Array, unknown[]];
   removeOverlapping(id: Float64Array): [Float64Array, unknown[]];
-  removeOverlappingFlexIds(id: Float64Array): [Float64Array, unknown[]];
   spatialFaceNeighbors(id: Float64Array): [Float64Array, unknown[]];
-  spatialFaceNeighborsFlexIds(id: Float64Array): [Float64Array, unknown[]];
   reconstructedTimeRanges(
     allowedIntervals?: Float64Array,
   ): [Float64Array, unknown[]];
@@ -41,7 +36,6 @@ export interface RawMap {
   isEmpty(): boolean;
   clear(): void;
   entries(): [Float64Array, unknown[]];
-  flexEntries(): [Float64Array, unknown[]];
 }
 
 export interface RawSet {
@@ -49,14 +43,9 @@ export interface RawSet {
   insert(id: Float64Array): void;
   get(id: Float64Array): Float64Array;
   remove(id: Float64Array): Float64Array;
-  getFlexIds(id: Float64Array): Float64Array;
-  removeFlexIds(id: Float64Array): Float64Array;
   getOverlapping(id: Float64Array): Float64Array;
-  getOverlappingFlexIds(id: Float64Array): Float64Array;
   removeOverlapping(id: Float64Array): Float64Array;
-  removeOverlappingFlexIds(id: Float64Array): Float64Array;
   spatialFaceNeighbors(id: Float64Array): Float64Array;
-  spatialFaceNeighborsFlexIds(id: Float64Array): Float64Array;
   reconstructedTimeRanges(allowedIntervals?: Float64Array): Float64Array;
   flatSingleIds(allowedIntervals?: Float64Array): Float64Array;
   union(other: RawSet): RawSet;
@@ -66,15 +55,12 @@ export interface RawSet {
   isEmpty(): boolean;
   clear(): void;
   ids(): Float64Array;
-  flexIds(): Float64Array;
 }
 
 export interface RawHttpMap {
   free(): void;
   get(id: Float64Array): Promise<[Float64Array, unknown[]]>;
-  getFlexIds(id: Float64Array): Promise<[Float64Array, unknown[]]>;
   getOverlapping(id: Float64Array): Promise<[Float64Array, unknown[]]>;
-  getOverlappingFlexIds(id: Float64Array): Promise<[Float64Array, unknown[]]>;
   reconstructedTimeRanges(
     allowedIntervals?: Float64Array,
   ): Promise<[Float64Array, unknown[]]>;
@@ -88,9 +74,7 @@ export interface RawHttpMap {
 export interface RawHttpSet {
   free(): void;
   get(id: Float64Array): Promise<Float64Array>;
-  getFlexIds(id: Float64Array): Promise<Float64Array>;
   getOverlapping(id: Float64Array): Promise<Float64Array>;
-  getOverlappingFlexIds(id: Float64Array): Promise<Float64Array>;
   reconstructedTimeRanges(
     allowedIntervals?: Float64Array,
   ): Promise<Float64Array>;
@@ -122,7 +106,6 @@ export interface RawQuery {
     pattern: number,
     policy: number,
   ): void;
-  filterNumbers(kind: number, start?: number, end?: number): void;
   transform(
     kind: number,
     withId: boolean,
@@ -134,7 +117,6 @@ export interface RawQuery {
   get(
     targets: Float64Array | undefined,
     overlapping: boolean,
-    flex: boolean,
   ): [Float64Array, unknown[]];
   toMap(): RawMap;
   toSet(): RawSet;
@@ -368,19 +350,26 @@ export function decodeIds(values: Float64Array): RangeId[] {
   );
 }
 
-export function decodeFlexIds(values: Float64Array): FlexId[] {
-  return decodeAll(values, 8, (at) =>
-    FlexId.createUncheckedWithTime(
-      ZoomLevel.createUnchecked(at(0)),
-      at(1),
-      ZoomLevel.createUnchecked(at(2)),
-      at(3),
-      ZoomLevel.createUnchecked(at(4)),
-      at(5),
-      TZoomLevel.createUnchecked(at(6)),
-      at(7),
-    ),
+function flexIdFrom(at: (k: number) => number): FlexId {
+  return FlexId.createUncheckedWithTime(
+    ZoomLevel.createUnchecked(at(0)),
+    at(1),
+    ZoomLevel.createUnchecked(at(2)),
+    at(3),
+    ZoomLevel.createUnchecked(at(4)),
+    at(5),
+    TZoomLevel.createUnchecked(at(6)),
+    at(7),
   );
+}
+
+export function decodeFlexIds(values: Float64Array): FlexId[] {
+  return decodeAll(values, 8, flexIdFrom);
+}
+
+/** `values` の `n` 番目の {@link FlexId} だけを直す。全体を直さずに、取り出すときに1つずつ直すために使う。 */
+export function decodeFlexIdAt(values: Float64Array, n: number): FlexId {
+  return flexIdFrom((k) => values[n * 8 + k] as number);
 }
 
 export function decodeSingleIds(values: Float64Array): SingleId[] {

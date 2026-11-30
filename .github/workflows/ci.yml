@@ -84,7 +84,7 @@ jobs:
           sed -n 's/^const wasmBase64: string = "\(.*\)";$/\1/p' src/collection/wasm/gen/spatial_id_bg.base64.ts \
             | base64 -d \
             | { grep -ac "spatial-id-rs-[0-9a-f]*/$short/src/" >/dev/null; } \
-            || { echo "::error::src/collection/wasm/gen was not built from spatial-id-rs $short (Cargo.lock). Run 'bun run generate'."; exit 1; }
+            || { echo "::error::src/collection/wasm/gen was not built from spatial-id-rs $short (Cargo.lock). Run 'bun run build'."; exit 1; }
 
       - name: Generated Wasm is updated along with Rust sources
         if: github.event_name == 'pull_request'
@@ -93,7 +93,7 @@ jobs:
         run: |
           git diff --quiet "$BASE_SHA"...HEAD -- wasm/spatial-id && exit 0
           git diff --quiet "$BASE_SHA"...HEAD -- src/collection/wasm/gen src/collection/wasm/gen-parallel \
-            && { echo "::error::wasm/spatial-id changed but src/collection/wasm/gen* did not. Run 'bun run generate'."; exit 1; } \
+            && { echo "::error::wasm/spatial-id changed but src/collection/wasm/gen* did not. Run 'bun run build'."; exit 1; } \
             || true
 
   # Wasm とパッケージはここで1回だけビルドし、後続のジョブには tarball を渡す。

@@ -9,7 +9,7 @@
  * ```ts
  * const set = new SpatialIdSet([SingleId.create(4, 3, 2, 1)]);
  * set.insert(RangeId.create(4, 3, [2, 3], 1));
- * console.log(set.get(SingleId.create(4, 3, 3, 1)).map(String)); // ["4/3/3/1"]
+ * console.log([...set.get(SingleId.create(4, 3, 3, 1))].map(String)); // ["4/3/3/1"]
  *
  * const map = new SpatialIdMap<number>();
  * map.insert(SingleId.create(4, 3, 2, 1), 10);

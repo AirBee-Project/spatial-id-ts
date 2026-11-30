@@ -1,20 +1,18 @@
 import { SpatialIdMap as HttpSpatialIdMap } from "../collection/http/spatialIdMap.js";
 import { SpatialIdSet as HttpSpatialIdSet } from "../collection/http/spatialIdSet.js";
+import { SpatialIdIter } from "../collection/iter.js";
 import {
   SpatialIdMap,
   type SpatialIdValue,
 } from "../collection/mem/spatialIdMap.js";
 import { SpatialIdSet } from "../collection/mem/spatialIdSet.js";
 import {
-  decodeEntries,
   decodeFlexIds,
-  decodeIds,
   encodeId,
   type RawQuery,
   wasm,
 } from "../collection/raw.js";
 import type { FlexId } from "../spatial-id/flexId.js";
-import type { RangeId } from "../spatial-id/rangeId.js";
 import type { SpatialId } from "../spatial-id/spatialId.js";
 import { SpatialIdBase } from "../spatial-id/spatialIdBase.js";
 
@@ -428,27 +426,6 @@ export class Query<
     return this.falloff(AXIS.y, z, radius, policy, options);
   }
 
-  /** 値が `value` と等しい要素だけを残す。 */
-  public filterEq(this: Query<number, M>, value: number): Query<number, M> {
-    return this.chain((raw) => raw.filterNumbers(0, value));
-  }
-
-  /** 値が `[start, end)` に入る要素だけを残す。`start` か `end` を省くと、その側に端を設けない。 */
-  public filterIn(
-    this: Query<number, M>,
-    range: { start?: number; end?: number },
-  ): Query<number, M> {
-    return this.chain((raw) => raw.filterNumbers(1, range.start, range.end));
-  }
-
-  /** 値が `[start, end)` に入る要素を取り除く。`start` か `end` を省くと、その側に端を設けない。 */
-  public filterNotIn(
-    this: Query<number, M>,
-    range: { start?: number; end?: number },
-  ): Query<number, M> {
-    return this.chain((raw) => raw.filterNumbers(2, range.start, range.end));
-  }
-
   private transform<U extends SpatialIdValue>(
     kind: number,
     f: (id: FlexId, value: V) => unknown,
@@ -571,36 +548,21 @@ export class Query<
   /**
    * 評価し、`targets` の中にある部分を値と組にして返す。`targets` を省くと全体を返す。
    *
+   * 結果は {@link collection!SpatialIdIter} で返す。{@link spatial-id!FlexId} や {@link spatial-id!SingleId} で受け取るには、
+   * {@link collection!SpatialIdIter.flexIds} や {@link collection!SpatialIdIter.singleIds} を使う。
    * {@link ReadAsync} の Query は、評価に要る範囲だけを入力から取得し、Promise で返す。
    */
   public get(
     targets?: SpatialId | Iterable<SpatialId>,
     options?: EvaluateOptions,
-  ): Output<M, [RangeId, V][]> {
+  ): Output<M, SpatialIdIter<[FlexId, V]>> {
     return this.evaluate(
       options,
-      (raw) =>
-        decodeEntries(raw.get(encodeTargets(targets), false, false), decodeIds),
+      (raw) => new SpatialIdIter(raw.get(encodeTargets(targets), false)),
       async (raw, signal) =>
-        decodeEntries(
+        new SpatialIdIter(
           await raw.getAsync(encodeTargets(targets), false, signal),
-          decodeIds,
         ),
-    );
-  }
-
-  /**
-   * {@link Query.get} と同じだが、{@link FlexId} の単位で返す。
-   *
-   * {@link ReadSync} の Query でだけ使える。
-   */
-  public getFlexIds(
-    this: Query<V, ReadSync>,
-    targets?: SpatialId | Iterable<SpatialId>,
-  ): [FlexId, V][] {
-    return decodeEntries(
-      this.build().get(encodeTargets(targets), false, true),
-      decodeFlexIds,
     );
   }
 
@@ -611,31 +573,14 @@ export class Query<
   public getOverlapping(
     targets?: SpatialId | Iterable<SpatialId>,
     options?: EvaluateOptions,
-  ): Output<M, [RangeId, V][]> {
+  ): Output<M, SpatialIdIter<[FlexId, V]>> {
     return this.evaluate(
       options,
-      (raw) =>
-        decodeEntries(raw.get(encodeTargets(targets), true, false), decodeIds),
+      (raw) => new SpatialIdIter(raw.get(encodeTargets(targets), true)),
       async (raw, signal) =>
-        decodeEntries(
+        new SpatialIdIter(
           await raw.getAsync(encodeTargets(targets), true, signal),
-          decodeIds,
         ),
-    );
-  }
-
-  /**
-   * {@link Query.getOverlapping} と同じだが、{@link FlexId} の単位で返す。
-   *
-   * {@link ReadSync} の Query でだけ使える。
-   */
-  public getOverlappingFlexIds(
-    this: Query<V, ReadSync>,
-    targets?: SpatialId | Iterable<SpatialId>,
-  ): [FlexId, V][] {
-    return decodeEntries(
-      this.build().get(encodeTargets(targets), true, true),
-      decodeFlexIds,
     );
   }
 

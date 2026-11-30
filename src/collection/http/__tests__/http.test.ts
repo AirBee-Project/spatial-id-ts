@@ -96,7 +96,7 @@ describe("http の SpatialIdMap", () => {
   it("FlexId で返すメソッドは RangeId で返すメソッドと同じ場所を返す", async () => {
     using map = await SpatialIdMap.open(url("u32"), "u32");
     const target = targets[0] as RangeId;
-    const flex = await map.getFlexIds(target);
+    const flex = [...(await map.get(target)).flexIds()];
     expect(singles(flex.map(([id, v]) => [id.toRangeId(), v]))).toEqual(
       singles(await map.get(target)),
     );
@@ -115,7 +115,7 @@ describe("http の SpatialIdMap", () => {
         .map(([id, v]) => [id.toString(), v])
         .sort(),
     );
-    expect(await map.count()).toBe([...mem.iterFlexIds()].length);
+    expect(await map.count()).toBe([...mem.iter().flexIds()].length);
     expect(map.isEmpty()).toBe(false);
   });
 
@@ -183,7 +183,7 @@ describe("http の SpatialIdSet", () => {
     expect(ids(await set.reconstructedTimeRanges())).toEqual(
       ids(mem.reconstructedTimeRanges()),
     );
-    expect(await set.count()).toBe([...mem.iterFlexIds()].length);
+    expect(await set.count()).toBe([...mem.iter().flexIds()].length);
   });
 });
 
@@ -208,11 +208,11 @@ describe("http のコレクションを入力にした Query", () => {
     const remote = Query.from(map)
       .falloffX(10, 2, "max")
       .merge(other, "sum")
-      .filterIn({ start: 1000 });
+      .filterValues((v) => v >= 1000);
     const local = Query.from(mem)
       .falloffX(10, 2, "max")
       .merge(other, "sum")
-      .filterIn({ start: 1000 });
+      .filterValues((v) => v >= 1000);
     expect(singles(await remote.get())).toEqual(singles(local.get()));
   });
 
@@ -261,12 +261,24 @@ describe("http のコレクションを入力にした Query", () => {
     expect(() => Query.from(mem).get(undefined, { signal: aborted })).toThrow();
   });
 
-  it("FlexId で返すメソッドは同期の Query でだけ呼べる", async () => {
+  it("ReadAsync の Query でも flexIds と singleIds で取り出せる", async () => {
+    using map = await SpatialIdMap.open(url("u32"), "u32");
+    const area = targets[0] as RangeId;
+    const remote = await Query.from(map).get(area);
+    const local = Query.from(mem).get(area);
+    expect(singles(remote)).toEqual(singles(local));
+    expect(
+      singles([...remote.flexIds()].map(([id, v]) => [id.toRangeId(), v])),
+    ).toEqual(singles(local));
+    expect(
+      [...remote.singleIds()].map(([id, v]) => `${id}=${v}`).sort(),
+    ).toEqual([...local.singleIds()].map(([id, v]) => `${id}=${v}`).sort());
+  });
+
+  it("ReadAsync の Query は ReadSync の Query の代わりに渡せない", async () => {
     using map = await SpatialIdMap.open(url("u32"), "u32");
     const q = Query.from(map);
-    // @ts-expect-error ReadAsync の Query は FlexId で返せない
-    expect(() => q.getFlexIds()).toThrow();
-    // @ts-expect-error ReadAsync の Query は同期の Query の代わりに渡せない
+    // @ts-expect-error ReadAsync の Query は ReadSync の Query に代入できない
     const sync: Query<number> = q;
     expect(sync).toBe(q);
   });
