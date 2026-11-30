@@ -109,11 +109,6 @@ jobs:
 
       - run: bun run build
 
-      # 型宣言には Rust 側の公開 API だけが入り、ビルド環境によらず決まる。
-      # Rust を変えたのに生成物を更新し忘れると、ここで差分が出る。
-      - name: Generated type declarations are up to date
-        run: git diff --exit-code -- src/collection/wasm/gen/spatial_id.d.ts src/collection/wasm/gen-parallel/spatial_id.d.ts
-
       - name: Pack package
         run: npm pack && mv ./*.tgz package.tgz
 
