@@ -53,11 +53,6 @@ export class Query {
      */
     falloff(axis: number, z: number, radius: number, direction: number | null | undefined, pattern: number, policy: number): void;
     /**
-     * `kind` は 0 が `start` と等しい値、1 が `[start, end)` に入る値、2 が `[start, end)` の外の値を残す。
-     * 範囲の `start` と `end` を省くと、その側に端を設けない。
-     */
-    filterNumbers(kind: number, start?: number | null, end?: number | null): void;
-    /**
      * [`get`](Self::get) と同じだが、どちらの読み方の Query も評価できる。FlexId では返せない。
      *
      * `signal` が中断されると、`signal.reason` で reject する。
@@ -196,7 +191,6 @@ export interface InitOutput {
     readonly query_binary: (a: number, b: number) => [number, number];
     readonly query_extrude: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_falloff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
-    readonly query_filterNumbers: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_get: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly query_getAsync: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly query_merge: (a: number, b: number) => [number, number];

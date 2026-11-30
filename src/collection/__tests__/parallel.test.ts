@@ -117,7 +117,7 @@ describe("enableParallel", () => {
         .falloffX(20, 2, "sum")
         .merge(Query.from(b).falloffX(20, 2, "max"), "max")
         .mapValues((v) => v * 10)
-        .filterIn({ start: 20, end: 50 })
+        .filterValues((v) => v >= 20 && v < 50)
         .toMap();
 
       const sumByX = [...merged].map(([id, v]) => id.toString() + "=" + v);

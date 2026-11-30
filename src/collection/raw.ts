@@ -122,7 +122,6 @@ export interface RawQuery {
     pattern: number,
     policy: number,
   ): void;
-  filterNumbers(kind: number, start?: number, end?: number): void;
   transform(
     kind: number,
     withId: boolean,
