@@ -52,7 +52,11 @@ runs:
       shell: bash
       run: echo "$HOME/binaryen/bin" >> "$GITHUB_PATH"
 
+    # PR のキャッシュは別の PR から読めないので、main だけが保存する。
+    # wasm-bindgen は上の actions/cache が持つため、cache-bin は切って二重に保存しない。
     - name: Cache Cargo build
       uses: Swatinem/rust-cache@v2
       with:
         workspaces: wasm/spatial-id
+        cache-bin: false
+        save-if: ${{ github.ref == 'refs/heads/main' }}
