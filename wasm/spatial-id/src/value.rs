@@ -18,6 +18,8 @@ pub(crate) enum Value {
 }
 
 impl Value {
+    pub(crate) const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+
     pub(crate) fn to_js(&self) -> JsValue {
         match self {
             Self::Undefined => JsValue::UNDEFINED,

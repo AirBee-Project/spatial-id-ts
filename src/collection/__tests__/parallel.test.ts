@@ -5,6 +5,7 @@ import { enableParallel } from "../index.js";
 const COLLECTION_URL = new URL("../index.ts", import.meta.url).href;
 const SPATIAL_ID_URL = new URL("../../spatial-id/index.ts", import.meta.url)
   .href;
+const FIXTURE_URL = new URL("./fixtures/u32.sid", import.meta.url).href;
 
 /**
  * `raw.ts` の初期化状態はモジュール単位で保持されるため、モード遷移の検証は子プロセスを分けて実行する。
@@ -139,5 +140,31 @@ describe("enableParallel", () => {
       "20/0/103/200=20",
     ]);
     expect(parsed.caught).toBe("boom");
+  });
+
+  it("並列版でも HTTP のコレクションを読める", () => {
+    const res = runIsolated(`
+      const { SingleId } = spatialId;
+      const { HttpSpatialIdMap, enableParallel } = collection;
+      const body = await Bun.file(new URL(${JSON.stringify(FIXTURE_URL)})).bytes();
+      const server = Bun.serve({
+        port: 0,
+        fetch(req) {
+          const [, start, end] = /^bytes=(\\d+)-(\\d+)$/.exec(req.headers.get("range"));
+          return new Response(body.subarray(Number(start), Number(end) + 1), { status: 206 });
+        },
+      });
+      const ok = await enableParallel(2);
+      const map = await HttpSpatialIdMap.open(new URL("/u32.sid", server.url), "u32");
+      const entries = (await map.get(SingleId.create(10, 0, 901, 401))).map(([id, v]) => id.toString() + "=" + v);
+      server.stop(true);
+      console.log(JSON.stringify({ ok, entries }));
+    `);
+    expect(res.status).toBe(0);
+    expect(res.stderr).toBe("");
+    expect(JSON.parse(res.stdout.trim())).toEqual({
+      ok: true,
+      entries: ["10/0/901/401=1000"],
+    });
   });
 });

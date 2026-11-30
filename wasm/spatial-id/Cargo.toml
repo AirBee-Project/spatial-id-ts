@@ -11,9 +11,11 @@ crate-type = ["cdylib"]
 parallel = ["dep:wasm-bindgen-rayon", "spatial-id/rayon", "dep:talc"]
 
 [dependencies]
-spatial-id = { git = "https://github.com/AirBee-Project/spatial-id-rs.git", branch = "main", default-features = false, features = ["temporal_id"] }
+spatial-id = { git = "https://github.com/AirBee-Project/spatial-id-rs.git", branch = "main", default-features = false, features = ["temporal_id", "http"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 js-sys = "0.3"
 wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
 wasm-bindgen-rayon = { version = "1.3", optional = true }
 talc = { git = "https://github.com/AirBee-Project/talc.git", branch = "feat/wasm-sharded", features = ["wasm-sharded"], optional = true }
 

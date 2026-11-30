@@ -1,6 +1,42 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * 値は開くときに指定した型で読み、JS のプリミティブで返す。
+ */
+export class HttpSpatialIdMap {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    count(): Promise<number>;
+    flatSingleIds(allowed_intervals?: Float64Array | number[] | null): Promise<[Float64Array, unknown[]]>;
+    getFlexIds(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
+    getOverlappingFlexIds(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
+    getOverlapping(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
+    get(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
+    isEmpty(): boolean;
+    /**
+     * `valueType` はファイルに記録した値の型名（`u8`〜`u64`、`i8`〜`i64`、`bool`、`string`）。
+     */
+    static open(url: string, value_type: string): Promise<HttpSpatialIdMap>;
+    reconstructedTimeRanges(allowed_intervals?: Float64Array | number[] | null): Promise<[Float64Array, unknown[]]>;
+}
+
+export class HttpSpatialIdSet {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    count(): Promise<number>;
+    flatSingleIds(allowed_intervals?: Float64Array | number[] | null): Promise<Float64Array>;
+    getFlexIds(id: Float64Array | number[]): Promise<Float64Array>;
+    getOverlappingFlexIds(id: Float64Array | number[]): Promise<Float64Array>;
+    getOverlapping(id: Float64Array | number[]): Promise<Float64Array>;
+    get(id: Float64Array | number[]): Promise<Float64Array>;
+    isEmpty(): boolean;
+    static open(url: string): Promise<HttpSpatialIdSet>;
+    reconstructedTimeRanges(allowed_intervals?: Float64Array | number[] | null): Promise<Float64Array>;
+}
+
 export class Query {
     free(): void;
     [Symbol.dispose](): void;
@@ -110,9 +146,29 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_httpspatialidmap_free: (a: number, b: number) => void;
+    readonly __wbg_httpspatialidset_free: (a: number, b: number) => void;
     readonly __wbg_query_free: (a: number, b: number) => void;
     readonly __wbg_spatialidmap_free: (a: number, b: number) => void;
     readonly __wbg_spatialidset_free: (a: number, b: number) => void;
+    readonly httpspatialidmap_count: (a: number) => any;
+    readonly httpspatialidmap_flatSingleIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_get: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_getFlexIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_getOverlapping: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_getOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_isEmpty: (a: number) => number;
+    readonly httpspatialidmap_open: (a: number, b: number, c: number, d: number) => any;
+    readonly httpspatialidmap_reconstructedTimeRanges: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_count: (a: number) => any;
+    readonly httpspatialidset_flatSingleIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_get: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_getFlexIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_getOverlapping: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_getOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_isEmpty: (a: number) => number;
+    readonly httpspatialidset_open: (a: number, b: number) => any;
+    readonly httpspatialidset_reconstructedTimeRanges: (a: number, b: number, c: number) => [number, number, number];
     readonly query_binary: (a: number, b: number) => [number, number];
     readonly query_extrude: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly query_falloff: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
@@ -173,12 +229,16 @@ export interface InitOutput {
     readonly spatialidset_spatialFaceNeighbors: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_spatialFaceNeighborsFlexIds: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_union: (a: number, b: number) => number;
+    readonly wasm_bindgen_685607b3902ce787___convert__closures_____invoke___js_sys_fa8785d326aff87c___Function_fn_wasm_bindgen_685607b3902ce787___JsValue_____wasm_bindgen_685607b3902ce787___sys__Undefined___js_sys_fa8785d326aff87c___Function_fn_wasm_bindgen_685607b3902ce787___JsValue_____wasm_bindgen_685607b3902ce787___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_685607b3902ce787___convert__closures_____invoke___wasm_bindgen_685607b3902ce787___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_685607b3902ce787___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_685607b3902ce787___convert__closures_____invoke_______true_: (a: number, b: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_destroy_closure: (a: number, b: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }

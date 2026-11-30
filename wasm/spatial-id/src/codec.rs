@@ -14,7 +14,7 @@ use spatial_id::{FlexId, RangeId, SingleId};
 use std::borrow::Borrow;
 use wasm_bindgen::prelude::*;
 
-fn to_js_error(e: spatial_id::Error) -> JsError {
+pub(crate) fn to_js_error(e: spatial_id::Error) -> JsError {
     JsError::new(&e.to_string())
 }
 
