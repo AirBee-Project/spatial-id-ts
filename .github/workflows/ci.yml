@@ -6,48 +6,131 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+# main への push は取り消さず、PR の古い実行だけを取り消す。
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# `bun run ci` は typecheck・biome・docs:check・test を直列に実行する。
+# 待ち時間を減らすため、同じ内容を check-test と docs の2ジョブに分けて並列に走らせる。
 jobs:
-  build:
-    name: Check, Test & Pack
+  check-test:
+    name: Typecheck, Lint & Test
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/setup-bun-deps
+
+      - run: bun run check
+
+      - run: bun run test
+
+  docs:
+    name: Docs Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-bun-deps
+
+      - run: bun run docs:check
+
+  rust:
+    name: Rust (fmt, clippy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wasm/spatial-id
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
         with:
-          bun-version-file: package.json
+          workspaces: wasm/spatial-id
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - run: cargo fmt --check
 
-      - name: Typecheck, lint and format check
-        run: bun run check
+      # 配布するのは wasm32 向けなので、そのターゲットで検査する。ホスト向けでは .cargo/config.toml の設定が効かない。
+      # テストは1件もないため cargo test は実行しない。
+      - run: cargo clippy --locked --target wasm32-unknown-unknown --all-targets -- -D warnings
 
-      - name: Run unit tests
-        run: bun run test
+  # 生成物（src/collection/wasm/gen*）をビルドし直して厳密に比較することはしない。
+  # 生成物にはビルドした環境の絶対パス（/home/<user>/.cargo/...）と rustc のコミットが入り、
+  # 環境が違えば同じバイナリにならない。代わりに、Rust 側との食い違いを次の2点で検出する。
+  wasm-consistency:
+    name: Wasm Consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Setup Wasm build
-        uses: ./.github/actions/setup-wasm
+      # grep -q は早期終了で base64 に SIGPIPE を送り、pipefail で失敗扱いになるため、-c で最後まで読ませる。
+      # panic 位置の文字列に spatial-id-rs のチェックアウト先（.../<短縮コミット>/src/...）が残る。
+      # 並列版は panic 位置を持たないので、単一スレッド版だけを確かめる。
+      - name: Generated Wasm uses the commit in Cargo.lock
+        run: |
+          full=$(sed -n 's|^source = "git+https://github.com/AirBee-Project/spatial-id-rs.git?branch=main#\([0-9a-f]\{40\}\)"$|\1|p' wasm/spatial-id/Cargo.lock | sort -u)
+          test -n "$full" && test "$(echo "$full" | wc -l)" = 1
+          short=${full:0:7}
+          sed -n 's/^const wasmBase64: string = "\(.*\)";$/\1/p' src/collection/wasm/gen/spatial_id_bg.base64.ts \
+            | base64 -d \
+            | { grep -ac "spatial-id-rs-[0-9a-f]*/$short/src/" >/dev/null; } \
+            || { echo "::error::src/collection/wasm/gen was not built from spatial-id-rs $short (Cargo.lock). Run 'bun run build'."; exit 1; }
 
-      - name: Build package
-        run: bun run build
+      - name: Generated Wasm is updated along with Rust sources
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --quiet "$BASE_SHA"...HEAD -- wasm/spatial-id && exit 0
+          git diff --quiet "$BASE_SHA"...HEAD -- src/collection/wasm/gen src/collection/wasm/gen-parallel \
+            && { echo "::error::wasm/spatial-id changed but src/collection/wasm/gen* did not. Run 'bun run build'."; exit 1; } \
+            || true
+
+  # Wasm とパッケージはここで1回だけビルドし、後続のジョブには tarball を渡す。
+  build:
+    name: Build Wasm & Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-bun-deps
+
+      - uses: ./.github/actions/setup-wasm
+
+      - run: bun run build
 
       - name: Pack package
         run: npm pack && mv ./*.tgz package.tgz
 
-      - name: Check types across resolution modes (attw)
-        run: bun x @arethetypeswrong/cli package.tgz
-
-      - name: Upload package tarball
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: package
           path: package.tgz
           retention-days: 1
 
+  attw:
+    name: Check types across resolution modes (attw)
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+
+      - run: npx --yes @arethetypeswrong/cli package.tgz
+
   # 公開後と同じ条件で検証するため、リポジトリではなく tarball を空のプロジェクトにインストールする。
+  # 並列版は node / bun / deno の3つで動くことを確かめている。
   runtime-smoke-test:
     name: Runtime Smoke Test (${{ matrix.runtime }})
     needs: [build]
@@ -55,21 +138,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: [node-esm, node-cjs, bun, deno]
+        include:
+          - { runtime: node-esm, cmd: "node node.mjs" }
+          - { runtime: node-cjs, cmd: "node scenario.cjs" }
+          - { runtime: bun, cmd: "bun node.mjs" }
+          - { runtime: deno, cmd: "deno run -A node.mjs" }
     steps:
-      - name: Download package tarball
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/smoke
+
+      - uses: actions/download-artifact@v4
         with:
           name: package
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install package into empty project
         run: |
           mkdir consumer
+          cp .github/smoke/scenario.* .github/smoke/node.mjs consumer/
           cd consumer
           npm init -y
           npm install ../package.tgz
@@ -77,6 +167,8 @@ jobs:
       - name: Setup Bun
         if: matrix.runtime == 'bun'
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
       - name: Setup Deno
         if: matrix.runtime == 'deno'
@@ -84,31 +176,55 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Import package
-        working-directory: consumer
-        run: |
-          esm='import { SingleId } from "@airbee-project/spatial-id/spatial-id"; console.log(SingleId.create(5, 3, 2, 10).toString());'
-          cjs='const { SingleId } = require("@airbee-project/spatial-id/spatial-id"); console.log(SingleId.create(5, 3, 2, 10).toString());'
-          case "${{ matrix.runtime }}" in
-            node-esm) node --input-type=module -e "$esm" ;;
-            node-cjs) node -e "$cjs" ;;
-            bun) bun -e "$esm" ;;
-            deno) deno eval "$esm" ;;
-          esac
-
       # サブパスごとにクラスが複製されると、spatial-id で作った SingleId を collection が判定できなくなる。
-      - name: Use collection (Wasm) across subpaths
+      # そのため、サブパスをまたいで SingleId・collection・query を使う。
+      - name: Single-thread Wasm
         working-directory: consumer
+        run: ${{ matrix.cmd }} single
+
+      - name: Parallel Wasm (enableParallel)
+        working-directory: consumer
+        run: ${{ matrix.cmd }} parallel
+
+  # Cloudflare Workers は README で非対応としているため対象にしない。
+  browser-smoke-test:
+    name: Browser Smoke Test (Chromium)
+    needs: [build]
+    # Playwright が ubuntu-latest（26.04）の Chromium に対応するまで、対応済みの版に固定する。
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/smoke
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install package into empty project
         run: |
-          body='const id = SingleId.create(20, 0, 100, 200); const map = new SpatialIdMap([[id, 10]]); const out = [...Query.from(map).get(id)].map(([r, v]) => `${r}=${v}`).join(","); if (out !== "20/0/100/200=10") throw new Error(out); console.log(out);'
-          esm="import { SingleId } from \"@airbee-project/spatial-id/spatial-id\"; import { SpatialIdMap } from \"@airbee-project/spatial-id/collection/mem\"; import { Query } from \"@airbee-project/spatial-id/query\"; $body"
-          cjs="const { SingleId } = require(\"@airbee-project/spatial-id/spatial-id\"); const { SpatialIdMap } = require(\"@airbee-project/spatial-id/collection/mem\"); const { Query } = require(\"@airbee-project/spatial-id/query\"); $body"
-          case "${{ matrix.runtime }}" in
-            node-esm) node --input-type=module -e "$esm" ;;
-            node-cjs) node -e "$cjs" ;;
-            bun) bun -e "$esm" ;;
-            deno) deno eval "$esm" ;;
-          esac
+          mkdir consumer
+          cp .github/smoke/scenario.mjs .github/smoke/browser-* consumer/
+          cd consumer
+          npm init -y
+          npm install ../package.tgz esbuild@0.25.5 playwright@1.52.0
+
+      - name: Install Chromium
+        working-directory: consumer
+        run: npx playwright install --with-deps chromium
+
+      # ブラウザは bare specifier を解決できないので、利用者が使うバンドラーの代わりに esbuild で束ねる。
+      - name: Bundle consumer script
+        working-directory: consumer
+        run: npx esbuild browser-entry.mjs --bundle --format=esm --platform=browser --outfile=out/bundle.js
+
+      - name: Run in Chromium
+        working-directory: consumer
+        run: node browser-run.mjs out
 
   consumer-typecheck:
     name: Consumer Typecheck (${{ matrix.format }}, ${{ matrix.resolution }})
@@ -123,13 +239,11 @@ jobs:
           - { format: module, resolution: node16 }
           - { format: module, resolution: bundler }
     steps:
-      - name: Download package tarball
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: package
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
 
