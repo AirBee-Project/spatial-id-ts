@@ -244,9 +244,9 @@ export interface InitOutput {
     readonly spatialidset_spatialFaceNeighbors: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_spatialFaceNeighborsFlexIds: (a: number, b: number, c: number) => [number, number, number, number];
     readonly spatialidset_union: (a: number, b: number) => number;
-    readonly wasm_bindgen_685607b3902ce787___convert__closures_____invoke___js_sys_fa8785d326aff87c___Function_fn_wasm_bindgen_685607b3902ce787___JsValue_____wasm_bindgen_685607b3902ce787___sys__Undefined___js_sys_fa8785d326aff87c___Function_fn_wasm_bindgen_685607b3902ce787___JsValue_____wasm_bindgen_685607b3902ce787___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_685607b3902ce787___convert__closures_____invoke___wasm_bindgen_685607b3902ce787___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_685607b3902ce787___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_685607b3902ce787___convert__closures_____invoke_______true_: (a: number, b: number) => void;
+    readonly wasm_bindgen_6f10c7977313fd49___convert__closures_____invoke___js_sys_f2ad1fd87cc818fc___Function_fn_wasm_bindgen_6f10c7977313fd49___JsValue_____wasm_bindgen_6f10c7977313fd49___sys__Undefined___js_sys_f2ad1fd87cc818fc___Function_fn_wasm_bindgen_6f10c7977313fd49___JsValue_____wasm_bindgen_6f10c7977313fd49___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_6f10c7977313fd49___convert__closures_____invoke___wasm_bindgen_6f10c7977313fd49___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_6f10c7977313fd49___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_6f10c7977313fd49___convert__closures_____invoke_______true_: (a: number, b: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

@@ -94,7 +94,7 @@ bun run generate
 - cargo と `wasm32-unknown-unknown` ターゲット（`rustup target add wasm32-unknown-unknown`）
 - 並列版用の nightly ツールチェインと `rust-src` コンポーネント（`rustup toolchain install nightly --component rust-src`）
 - `wasm/spatial-id/Cargo.lock` と同じ版の wasm-bindgen-cli（違うとコマンドが版を示して止まります）
-- wasm-opt（任意。あればサイズを縮めます）
+- binaryen 133 の wasm-opt（任意。あれば速度を保ったままサイズを縮めます。CI では必須です）
 
 ### テスト用の disk 形式のファイル
 

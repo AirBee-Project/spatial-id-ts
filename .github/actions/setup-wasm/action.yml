@@ -1,5 +1,5 @@
 name: Setup Wasm build
-description: Wasm（単一スレッド版・並列版）の生成に必要な Rust 環境を用意する
+description: Wasm（単一スレッド版・並列版）の生成に必要な Rust 環境と wasm-opt を用意する
 
 runs:
   using: composite
@@ -31,6 +31,26 @@ runs:
       if: steps.bindgen-cache.outputs.cache-hit != 'true'
       shell: bash
       run: cargo install wasm-bindgen-cli --version ${{ steps.bindgen.outputs.version }} --locked
+
+    # generate.ts の注記のとおり、binaryen 133 の形式なら Bun でも読める。版を上げるときは Bun で読めるか確かめる。
+    - name: Cache binaryen
+      id: binaryen-cache
+      uses: actions/cache@v4
+      with:
+        path: ~/binaryen
+        key: binaryen-${{ runner.os }}-133
+
+    - name: Install binaryen
+      if: steps.binaryen-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p ~/binaryen
+        curl -sSfL https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz \
+          | tar xz -C ~/binaryen --strip-components=1
+
+    - name: Add binaryen to PATH
+      shell: bash
+      run: echo "$HOME/binaryen/bin" >> "$GITHUB_PATH"
 
     - name: Cache Cargo build
       uses: Swatinem/rust-cache@v2
