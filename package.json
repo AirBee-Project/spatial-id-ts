@@ -78,6 +78,7 @@
     "src",
     "!src/collection/wasm/gen",
     "!src/collection/wasm/gen-parallel",
+    "!src/collection/__tests__/fixtures",
     "README.md"
   ],
   "scripts": {

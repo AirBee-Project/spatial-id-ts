@@ -19,8 +19,6 @@ use spatial_id::query::{FalloffPattern, Query as Inner, Source};
 use spatial_id::{FlexId, RangeId, Side};
 use wasm_bindgen::prelude::*;
 
-const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
-
 enum Node {
     Js(Inner<Value>),
     Int(Inner<i64>),
@@ -110,14 +108,17 @@ macro_rules! int_policy {
 }
 
 fn integer<T: TryFrom<i64>>(value: f64, name: &str) -> Result<T, JsError> {
-    let n = (value.fract() == 0.0 && value.abs() <= MAX_SAFE_INTEGER).then_some(value as i64);
+    let n =
+        (value.fract() == 0.0 && value.abs() <= Value::MAX_SAFE_INTEGER).then_some(value as i64);
     n.and_then(|n| T::try_from(n).ok())
         .ok_or_else(|| JsError::new(&format!("{name} is out of range: {value}")))
 }
 
 fn safe_integer(value: &Value) -> Option<i64> {
     match *value {
-        Value::Number(n) if n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER => Some(n as i64),
+        Value::Number(n) if n.fract() == 0.0 && n.abs() <= Value::MAX_SAFE_INTEGER => {
+            Some(n as i64)
+        }
         _ => None,
     }
 }
@@ -191,7 +192,7 @@ impl Query {
                 let failure = self.failure.clone();
                 q.try_filter_map_values(move |n: i64| {
                     let f = n as f64;
-                    if f.abs() > MAX_SAFE_INTEGER {
+                    if f.abs() > Value::MAX_SAFE_INTEGER {
                         return Err(failure.fail(
                             RangeError::new("a query value exceeds the safe integer range").into(),
                         ));
@@ -485,15 +486,15 @@ impl Query {
     #[wasm_bindgen(js_name = toMap)]
     pub fn to_map(mut self) -> Result<SpatialIdMap, JsValue> {
         let node = self.single()?;
-        let result = self.to_js(node).into_map();
+        let result = self.to_js(node).get(..).collect();
         self.finish(result).map(SpatialIdMap)
     }
 
     #[wasm_bindgen(js_name = toSet)]
     pub fn to_set(mut self) -> Result<SpatialIdSet, JsValue> {
         let result = match self.single()? {
-            Node::Js(q) => q.into_set(),
-            Node::Int(q) => q.into_set(),
+            Node::Js(q) => q.get(..).map(|r| r.map(|(id, _)| id)).collect(),
+            Node::Int(q) => q.get(..).map(|r| r.map(|(id, _)| id)).collect(),
         };
         self.finish(result).map(SpatialIdSet)
     }

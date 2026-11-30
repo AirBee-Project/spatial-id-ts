@@ -3,6 +3,7 @@
  *
  * - {@link SpatialIdSet}: 時空間 ID の集合
  * - {@link SpatialIdMap}: 時空間 ID の場所ごとに値を持つマップ
+ * - {@link HttpSpatialIdSet}、{@link HttpSpatialIdMap}: disk 形式のファイルを HTTP の Range リクエストで読む、読み取り専用の集合とマップ
  *
  * 重なる ID を挿入しても、同じ場所を二重には持たない。取り出すときは {@link spatial-id!RangeId} で返す。
  *
@@ -40,6 +41,11 @@
 // biome-ignore assist/source/organizeImports: @sortStrategy documents-first はドキュメント以外を並べ替えないので、docs はこの export の順に並ぶ
 export { SpatialIdSet } from "./spatialIdSet.js";
 export { SpatialIdMap, type SpatialIdValue } from "./spatialIdMap.js";
+export { HttpSpatialIdSet } from "./httpSpatialIdSet.js";
+export {
+  HttpSpatialIdMap,
+  type DiskValueType,
+} from "./httpSpatialIdMap.js";
 export type { SpatialIdJson } from "./json.js";
 export { Query, type MergePolicy, type FalloffPattern } from "./query.js";
 export { enableParallel } from "./raw.js";

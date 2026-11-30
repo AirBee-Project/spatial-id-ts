@@ -1,0 +1,187 @@
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { RangeId } from "../../spatial-id/rangeId.js";
+import { SingleId } from "../../spatial-id/singleId.js";
+import { HttpSpatialIdMap } from "../httpSpatialIdMap.js";
+import { HttpSpatialIdSet } from "../httpSpatialIdSet.js";
+import { SpatialIdMap } from "../spatialIdMap.js";
+import { SpatialIdSet } from "../spatialIdSet.js";
+
+// fixtures は wasm/fixture が書き出したもので、中身はこの entries と同じ
+const entries: [RangeId, number][] = [
+  ...Array.from({ length: 32 }, (_, i): [RangeId, number] => [
+    SingleId.create(10, 0, 900 + i, 400 + (i % 4)).toRangeId(),
+    i * 1000,
+  ]),
+  [RangeId.create(8, 1, [10, 20], [30, 31]), 5],
+];
+
+const targets = [
+  RangeId.create(10, 0, [900, 915], [400, 403]),
+  SingleId.create(11, 0, 1810, 801),
+  RangeId.create(9, 1, [5, 6], [15, 15]),
+  SingleId.create(10, 0, 0, 0),
+];
+
+/** 分け方によらず比べられるよう、SingleId の文字列と値の組に展開して並べる。 */
+function singles<V>(entries: Iterable<[RangeId, V]>): [string, V][] {
+  return [...entries]
+    .flatMap(([id, value]) =>
+      [...id.singleIds()].map((s): [string, V] => [s.toString(), value]),
+    )
+    .sort(([a], [b]) => a.localeCompare(b));
+}
+
+function ids(ids: Iterable<RangeId>): string[] {
+  return singles([...ids].map((id): [RangeId, null] => [id, null])).map(
+    ([s]) => s,
+  );
+}
+
+const files = new Map(
+  ["u32", "string", "i64", "set"].map((name) => [
+    `/${name}.sid`,
+    readFileSync(new URL(`./fixtures/${name}.sid`, import.meta.url)),
+  ]),
+);
+
+/** Range リクエストに 206 で応え、ETag と If-Match を扱うサーバー。 */
+const server = createServer((req, res) => {
+  const body = files.get(req.url ?? "");
+  if (body === undefined) return res.writeHead(404).end();
+  const ifMatch = req.headers["if-match"];
+  if (ifMatch !== undefined && ifMatch !== etag) {
+    return res.writeHead(412).end();
+  }
+  const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
+  if (range === null) return res.writeHead(416).end();
+  const start = Number(range[1]);
+  const end = Math.min(Number(range[2]), body.length - 1);
+  return res
+    .writeHead(206, {
+      etag,
+      "content-range": `bytes ${start}-${end}/${body.length}`,
+    })
+    .end(body.subarray(start, end + 1));
+});
+let etag = '"1"';
+let origin = "";
+const url = (name: string) => new URL(`/${name}.sid`, origin);
+
+beforeAll(async () => {
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  origin = `http://localhost:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(() => {
+  server.close();
+});
+
+describe("HttpSpatialIdMap", () => {
+  const mem = new SpatialIdMap(entries);
+
+  it("get と getOverlapping はメモリ上のマップと同じ結果を返す", async () => {
+    using map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    for (const target of targets) {
+      expect(singles(await map.get(target))).toEqual(singles(mem.get(target)));
+      expect(singles(await map.getOverlapping(target))).toEqual(
+        singles(mem.getOverlapping(target)),
+      );
+    }
+  });
+
+  it("FlexId で返すメソッドは RangeId で返すメソッドと同じ場所を返す", async () => {
+    using map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    const target = targets[0] as RangeId;
+    const flex = await map.getFlexIds(target);
+    expect(singles(flex.map(([id, v]) => [id.toRangeId(), v]))).toEqual(
+      singles(await map.get(target)),
+    );
+  });
+
+  it("全体を読むメソッドはメモリ上のマップと同じ結果を返す", async () => {
+    using map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    expect(singles(await map.reconstructedTimeRanges())).toEqual(
+      singles(mem.reconstructedTimeRanges()),
+    );
+    expect(
+      (await map.flatSingleIds()).map(([id, v]) => [id.toString(), v]).sort(),
+    ).toEqual(
+      mem
+        .flatSingleIds()
+        .map(([id, v]) => [id.toString(), v])
+        .sort(),
+    );
+    expect(await map.count()).toBe([...mem.iterFlexIds()].length);
+    expect(map.isEmpty()).toBe(false);
+  });
+
+  it("文字列の値を読める", async () => {
+    using map = await HttpSpatialIdMap.open(url("string"), "string");
+    const expected = singles(mem.get(targets[0] as RangeId)).map(
+      ([id, v]): [string, string] => [id, `v${v % 3}`],
+    );
+    expect(singles(await map.get(targets[0] as RangeId))).toEqual(expected);
+  });
+
+  it("safe integer を超える値を読むと RangeError で失敗する", async () => {
+    using map = await HttpSpatialIdMap.open(url("i64"), "i64");
+    expect(singles(await map.get(targets[0] as RangeId))).toEqual(
+      singles(mem.get(targets[0] as RangeId)),
+    );
+    await expect(map.get(SingleId.create(10, 0, 0, 0))).rejects.toThrow(
+      RangeError,
+    );
+  });
+
+  it("値の型名が異なると開けない", async () => {
+    await expect(HttpSpatialIdMap.open(url("u32"), "i32")).rejects.toThrow();
+    await expect(HttpSpatialIdSet.open(url("u32"))).rejects.toThrow();
+  });
+
+  it("未知の値の型名は TypeError で失敗する", async () => {
+    await expect(
+      HttpSpatialIdMap.open(url("u32"), "f64" as "u32"),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it("ファイルがないと開けない", async () => {
+    await expect(HttpSpatialIdMap.open(url("none"), "u32")).rejects.toThrow();
+  });
+
+  it("開いたあとにファイルが置き換わると、読み出しが失敗する", async () => {
+    using map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    etag = '"2"';
+    try {
+      await expect(map.get(targets[0] as RangeId)).rejects.toThrow();
+    } finally {
+      etag = '"1"';
+    }
+  });
+
+  it("解放したあとに呼ぶと例外を投げる", async () => {
+    const map = await HttpSpatialIdMap.open(url("u32"), "u32");
+    map[Symbol.dispose]();
+    expect(() => map.isEmpty()).toThrow();
+  });
+});
+
+describe("HttpSpatialIdSet", () => {
+  const mem = new SpatialIdSet(entries.map(([id]) => id));
+
+  it("メモリ上の集合と同じ結果を返す", async () => {
+    using set = await HttpSpatialIdSet.open(url("set"));
+    for (const target of targets) {
+      expect(ids(await set.get(target))).toEqual(ids(mem.get(target)));
+      expect(ids(await set.getOverlapping(target))).toEqual(
+        ids(mem.getOverlapping(target)),
+      );
+    }
+    expect(ids(await set.reconstructedTimeRanges())).toEqual(
+      ids(mem.reconstructedTimeRanges()),
+    );
+    expect(await set.count()).toBe([...mem.iterFlexIds()].length);
+  });
+});

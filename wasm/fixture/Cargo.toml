@@ -1,0 +1,9 @@
+[package]
+name = "spatial-id-fixture"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+spatial-id = { git = "https://github.com/AirBee-Project/spatial-id-rs.git", branch = "main", features = ["disk"] }
+compio = { version = "0.19.2", features = ["macros"] }

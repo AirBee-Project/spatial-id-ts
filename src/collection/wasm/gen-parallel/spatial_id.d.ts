@@ -1,6 +1,42 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * 値は開くときに指定した型で読み、JS のプリミティブで返す。
+ */
+export class HttpSpatialIdMap {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    count(): Promise<number>;
+    flatSingleIds(allowed_intervals?: Float64Array | number[] | null): Promise<[Float64Array, unknown[]]>;
+    getFlexIds(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
+    getOverlappingFlexIds(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
+    getOverlapping(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
+    get(id: Float64Array | number[]): Promise<[Float64Array, unknown[]]>;
+    isEmpty(): boolean;
+    /**
+     * `valueType` はファイルに記録した値の型名（`u8`〜`u64`、`i8`〜`i64`、`bool`、`string`）。
+     */
+    static open(url: string, value_type: string): Promise<HttpSpatialIdMap>;
+    reconstructedTimeRanges(allowed_intervals?: Float64Array | number[] | null): Promise<[Float64Array, unknown[]]>;
+}
+
+export class HttpSpatialIdSet {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    count(): Promise<number>;
+    flatSingleIds(allowed_intervals?: Float64Array | number[] | null): Promise<Float64Array>;
+    getFlexIds(id: Float64Array | number[]): Promise<Float64Array>;
+    getOverlappingFlexIds(id: Float64Array | number[]): Promise<Float64Array>;
+    getOverlapping(id: Float64Array | number[]): Promise<Float64Array>;
+    get(id: Float64Array | number[]): Promise<Float64Array>;
+    isEmpty(): boolean;
+    static open(url: string): Promise<HttpSpatialIdSet>;
+    reconstructedTimeRanges(allowed_intervals?: Float64Array | number[] | null): Promise<Float64Array>;
+}
+
 export class Query {
     free(): void;
     [Symbol.dispose](): void;
@@ -122,10 +158,30 @@ export function wbg_rayon_start_worker(receiver: number): void;
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
+    readonly __wbg_httpspatialidmap_free: (a: number, b: number) => void;
+    readonly __wbg_httpspatialidset_free: (a: number, b: number) => void;
     readonly __wbg_query_free: (a: number, b: number) => void;
     readonly __wbg_spatialidmap_free: (a: number, b: number) => void;
     readonly __wbg_spatialidset_free: (a: number, b: number) => void;
     readonly __wbg_wbg_rayon_poolbuilder_free: (a: number, b: number) => void;
+    readonly httpspatialidmap_count: (a: number) => any;
+    readonly httpspatialidmap_flatSingleIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_get: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_getFlexIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_getOverlapping: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_getOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidmap_isEmpty: (a: number) => number;
+    readonly httpspatialidmap_open: (a: number, b: number, c: number, d: number) => any;
+    readonly httpspatialidmap_reconstructedTimeRanges: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_count: (a: number) => any;
+    readonly httpspatialidset_flatSingleIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_get: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_getFlexIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_getOverlapping: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_getOverlappingFlexIds: (a: number, b: number, c: number) => [number, number, number];
+    readonly httpspatialidset_isEmpty: (a: number) => number;
+    readonly httpspatialidset_open: (a: number, b: number) => any;
+    readonly httpspatialidset_reconstructedTimeRanges: (a: number, b: number, c: number) => [number, number, number];
     readonly initThreadPool: (a: number) => any;
     readonly query_binary: (a: number, b: number) => [number, number];
     readonly query_extrude: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
@@ -191,6 +247,10 @@ export interface InitOutput {
     readonly wbg_rayon_poolbuilder_numThreads: (a: number) => number;
     readonly wbg_rayon_poolbuilder_receiver: (a: number) => number;
     readonly wbg_rayon_start_worker: (a: number) => void;
+    readonly wasm_bindgen_ef81ae6e799a8340___convert__closures_____invoke___js_sys_203269ca31d75db3___Function_fn_wasm_bindgen_ef81ae6e799a8340___JsValue_____wasm_bindgen_ef81ae6e799a8340___sys__Undefined___js_sys_203269ca31d75db3___Function_fn_wasm_bindgen_ef81ae6e799a8340___JsValue_____wasm_bindgen_ef81ae6e799a8340___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_ef81ae6e799a8340___convert__closures_____invoke___wasm_bindgen_ef81ae6e799a8340___JsValue__core_fca7d6b6cdd3ae8a___result__Result_____wasm_bindgen_ef81ae6e799a8340___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_ef81ae6e799a8340___convert__closures_____invoke___wasm_bindgen_ef81ae6e799a8340___JsValue______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_ef81ae6e799a8340___convert__closures_____invoke_______true_: (a: number, b: number) => void;
     readonly memory: WebAssembly.Memory;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
@@ -198,6 +258,7 @@ export interface InitOutput {
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __wbindgen_destroy_closure: (a: number, b: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_thread_destroy: (a?: number, b?: number, c?: number) => void;
     readonly __wbindgen_start: (a: number) => void;

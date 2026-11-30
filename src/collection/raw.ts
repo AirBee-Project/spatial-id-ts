@@ -8,6 +8,8 @@ import type { AllowedIntervals } from "../time/allowedIntervals.js";
 import { Interval } from "../time/interval.js";
 import {
   initSync,
+  HttpSpatialIdMap as SingleHttpMap,
+  HttpSpatialIdSet as SingleHttpSet,
   SpatialIdMap as SingleMap,
   Query as SingleQuery,
   SpatialIdSet as SingleSet,
@@ -67,6 +69,36 @@ export interface RawSet {
   flexIds(): Float64Array;
 }
 
+export interface RawHttpMap {
+  free(): void;
+  get(id: Float64Array): Promise<[Float64Array, unknown[]]>;
+  getFlexIds(id: Float64Array): Promise<[Float64Array, unknown[]]>;
+  getOverlapping(id: Float64Array): Promise<[Float64Array, unknown[]]>;
+  getOverlappingFlexIds(id: Float64Array): Promise<[Float64Array, unknown[]]>;
+  reconstructedTimeRanges(
+    allowedIntervals?: Float64Array,
+  ): Promise<[Float64Array, unknown[]]>;
+  flatSingleIds(
+    allowedIntervals?: Float64Array,
+  ): Promise<[Float64Array, unknown[]]>;
+  count(): Promise<number>;
+  isEmpty(): boolean;
+}
+
+export interface RawHttpSet {
+  free(): void;
+  get(id: Float64Array): Promise<Float64Array>;
+  getFlexIds(id: Float64Array): Promise<Float64Array>;
+  getOverlapping(id: Float64Array): Promise<Float64Array>;
+  getOverlappingFlexIds(id: Float64Array): Promise<Float64Array>;
+  reconstructedTimeRanges(
+    allowedIntervals?: Float64Array,
+  ): Promise<Float64Array>;
+  flatSingleIds(allowedIntervals?: Float64Array): Promise<Float64Array>;
+  count(): Promise<number>;
+  isEmpty(): boolean;
+}
+
 export interface RawQuery {
   free(): void;
   pushMap(map: RawMap): void;
@@ -110,6 +142,10 @@ export interface WasmBackend {
   readonly Query: new () => RawQuery;
   readonly SpatialIdMap: new () => RawMap;
   readonly SpatialIdSet: (new () => RawSet) & { fromMap(map: RawMap): RawSet };
+  readonly HttpSpatialIdMap: {
+    open(url: string, valueType: string): Promise<RawHttpMap>;
+  };
+  readonly HttpSpatialIdSet: { open(url: string): Promise<RawHttpSet> };
 }
 
 const DEFAULT_MAX_THREADS = 32;
@@ -177,6 +213,8 @@ export function wasm(): WasmBackend {
     Query: SingleQuery,
     SpatialIdMap: SingleMap,
     SpatialIdSet: SingleSet,
+    HttpSpatialIdMap: SingleHttpMap,
+    HttpSpatialIdSet: SingleHttpSet,
   };
   mode = "single";
   return backend;
@@ -187,7 +225,15 @@ async function initParallel(threads: number): Promise<boolean> {
   parallelPending = true;
   try {
     const [
-      { default: init, initThreadPool, Query, SpatialIdMap, SpatialIdSet },
+      {
+        default: init,
+        initThreadPool,
+        Query,
+        SpatialIdMap,
+        SpatialIdSet,
+        HttpSpatialIdMap,
+        HttpSpatialIdSet,
+      },
       { default: parallelWasm },
     ] = await Promise.all([
       import("./wasm/gen-parallel/spatial_id.js"),
@@ -195,7 +241,13 @@ async function initParallel(threads: number): Promise<boolean> {
     ]);
     await init({ module_or_path: decodeBase64(parallelWasm) });
     await initThreadPool(threads);
-    backend = { Query, SpatialIdMap, SpatialIdSet };
+    backend = {
+      Query,
+      SpatialIdMap,
+      SpatialIdSet,
+      HttpSpatialIdMap,
+      HttpSpatialIdSet,
+    };
     mode = "parallel";
     return true;
   } catch (err) {
@@ -349,4 +401,10 @@ export function decodeEntries<I, V>(
 ): [I, V][] {
   // Wasm は値の型を知らないので、挿入したときの `V` に戻す
   return decode(ids).map((id, n) => [id, values[n] as V]);
+}
+
+/** Wasm 側は相対 URL を解決できないので、ブラウザではページの URL を基準に絶対 URL にしてから渡す。 */
+export function resolveUrl(url: string | URL): string {
+  const base = (globalThis as { location?: { href: string } }).location?.href;
+  return new URL(url, base).href;
 }
